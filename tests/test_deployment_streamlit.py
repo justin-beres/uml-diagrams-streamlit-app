@@ -75,12 +75,16 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
         str(REPOSITORY_ROOT / "src" / "uml_diagrams" / "diagrams" / "deployment" / "main.py"),
         default_timeout=20,
     ).run()
-    app.session_state["nodes_editor"] = {
+    app.session_state["deployment:nodes:editor"] = {
         "edited_rows": {"0": {"Name": "Unsaved preview edit"}},
         "added_rows": [],
         "deleted_rows": [],
     }
-    next(button for button in app.button if button.key == "show_diagram").click().run()
+    next(
+        button
+        for button in app.button
+        if button.key == "deployment:show-diagram"
+    ).click().run()
 
     assert len(app.exception) == 0, [exception.message for exception in app.exception]
     assert any(
@@ -114,12 +118,16 @@ def test_invalid_editor_data_prevents_diagram_generation(monkeypatch) -> None:
         str(REPOSITORY_ROOT / "src" / "uml_diagrams" / "diagrams" / "deployment" / "main.py"),
         default_timeout=20,
     ).run()
-    app.session_state["nodes_editor"] = {
+    app.session_state["deployment:nodes:editor"] = {
         "edited_rows": {"0": {"ID": "invalid id"}},
         "added_rows": [],
         "deleted_rows": [],
     }
-    next(button for button in app.button if button.key == "show_diagram").click().run()
+    next(
+        button
+        for button in app.button
+        if button.key == "deployment:show-diagram"
+    ).click().run()
 
     assert len(app.exception) == 0, [exception.message for exception in app.exception]
     assert not generation_called

@@ -32,13 +32,14 @@ def _build_dataframe_dependencies_nodes(
 
 
 def render_table_dependencies_nodes(
-        data: tuple[NodeDependency, ...],
+        data: tuple[NodeDependency, ...] | pd.DataFrame,
         columns: type[NodeDependenciesRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_dependencies_nodes(
-        data=data,
-        columns=columns,
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_dependencies_nodes(data=data, columns=columns)
     )
 
     edited_df: pd.DataFrame = render_streamlit_table(

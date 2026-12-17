@@ -32,11 +32,15 @@ def _build_dataframe_comm_paths(
 
 
 def render_table_comm_paths(
-        data: tuple[CommunicationPath, ...],
+        data: tuple[CommunicationPath, ...] | pd.DataFrame,
         columns: type[CommunicationPathsRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_comm_paths(data=data, columns=columns)
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_comm_paths(data=data, columns=columns)
+    )
     edited_df: pd.DataFrame = render_streamlit_table(
         title=title,
         df=df,

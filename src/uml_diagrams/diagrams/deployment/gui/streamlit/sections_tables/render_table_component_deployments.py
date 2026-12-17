@@ -31,13 +31,14 @@ def _build_dataframe_component_deploy(
 
 
 def render_table_component_deployments(
-        data: tuple[ComponentDeployment, ...],
+        data: tuple[ComponentDeployment, ...] | pd.DataFrame,
         columns: type[ComponentDeploymentsRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_component_deploy(
-        data=data,
-        columns=columns,
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_component_deploy(data=data, columns=columns)
     )
 
     edited_df: pd.DataFrame = render_streamlit_table(

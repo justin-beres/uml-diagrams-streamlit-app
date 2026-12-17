@@ -1,7 +1,9 @@
 # /src/deployment/gui/streamlit/render_tables_screen.py
 
-import streamlit as st
+from collections.abc import Mapping
+
 import pandas as pd
+import streamlit as st
 
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
     DeploymentData,
@@ -39,7 +41,9 @@ def render_tables_screen(
         config: AppConfig,
         data: DeploymentData,
         project_title: str,
+        drafts: Mapping[str, pd.DataFrame] | None = None,
 ) -> tuple[dict[str, pd.DataFrame], set[str]]:
+    drafts = drafts or {}
     st.title("Deployment Data")
 
     st.write("")
@@ -60,11 +64,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["nodes"] = render_nodes_table(
-                data=data.nodes,
+                data=drafts.get("nodes", data.nodes),
                 columns=config.column_headers_nodes,
                 title=n,
             )
-            if st.button("Save Changes", key="save_nodes"):
+            if st.button("Save Changes", key="deployment:nodes:save"):
                 save_requests.add("nodes")
 
     with col2:
@@ -74,11 +78,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["node_dependencies"] = render_table_dependencies_nodes(
-                data=data.node_dependencies,
+                data=drafts.get("node_dependencies", data.node_dependencies),
                 columns=config.column_headers_node_dependencies,
                 title=nd,
             )
-            if st.button("Save Changes", key="save_node_dependencies"):
+            if st.button("Save Changes", key="deployment:node_dependencies:save"):
                 save_requests.add("node_dependencies")
 
     with col3:
@@ -88,11 +92,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["components"] = render_table_components(
-                data=data.components,
+                data=drafts.get("components", data.components),
                 columns=config.column_headers_components,
                 title=c_,
             )
-            if st.button("Save Changes", key="save_components"):
+            if st.button("Save Changes", key="deployment:components:save"):
                 save_requests.add("components")
 
     with col4:
@@ -102,11 +106,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["component_dependencies"] = render_table_component_dependencies(
-                data=data.component_dependencies,
+                data=drafts.get("component_dependencies", data.component_dependencies),
                 columns=config.column_headers_component_dependencies,
                 title=cdd,
             )
-            if st.button("Save Changes", key="save_component_dependencies"):
+            if st.button("Save Changes", key="deployment:component_dependencies:save"):
                 save_requests.add("component_dependencies")
 
     with col5:
@@ -116,11 +120,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["component_deployments"] = render_table_component_deployments(
-                data=data.component_deployments,
+                data=drafts.get("component_deployments", data.component_deployments),
                 columns=config.column_headers_component_deployments,
                 title=cdm,
             )
-            if st.button("Save Changes", key="save_component_deployments"):
+            if st.button("Save Changes", key="deployment:component_deployments:save"):
                 save_requests.add("component_deployments")
 
     with col6:
@@ -130,11 +134,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["communication_paths"] = render_table_comm_paths(
-                data=data.communication_paths,
+                data=drafts.get("communication_paths", data.communication_paths),
                 columns=config.column_headers_communication,
                 title=cp,
             )
-            if st.button("Save Changes", key="save_communication_paths"):
+            if st.button("Save Changes", key="deployment:communication_paths:save"):
                 save_requests.add("communication_paths")
 
     with col7:
@@ -144,11 +148,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["artifacts"] = render_artifacts_table(
-                data=data.artifacts,
+                data=drafts.get("artifacts", data.artifacts),
                 columns=config.column_headers_artifacts,
                 title=a,
             )
-            if st.button("Save Changes", key="save_artifacts"):
+            if st.button("Save Changes", key="deployment:artifacts:save"):
                 save_requests.add("artifacts")
 
     with col8:
@@ -158,11 +162,11 @@ def render_tables_screen(
                 expanded=False,
         ):
             edited_tables["manifestations"] = render_table_manifestations(
-                data=data.manifestations,
+                data=drafts.get("manifestations", data.manifestations),
                 columns=config.column_headers_manifestations,
                 title=m,
             )
-            if st.button("Save Changes", key="save_manifestations"):
+            if st.button("Save Changes", key="deployment:manifestations:save"):
                 save_requests.add("manifestations")
 
     return edited_tables, save_requests

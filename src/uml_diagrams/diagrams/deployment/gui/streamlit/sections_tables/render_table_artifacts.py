@@ -32,11 +32,15 @@ def _build_dataframe_artifacts(
 
 
 def render_artifacts_table(
-        data: tuple[DeploymentArtifact, ...],
+        data: tuple[DeploymentArtifact, ...] | pd.DataFrame,
         columns: type[ArtifactsRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_artifacts(data=data, columns=columns)
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_artifacts(data=data, columns=columns)
+    )
 
     edited_df: pd.DataFrame = render_streamlit_table(
         title=title,
