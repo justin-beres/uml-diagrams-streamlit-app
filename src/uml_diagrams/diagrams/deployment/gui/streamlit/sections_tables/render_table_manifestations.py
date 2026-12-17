@@ -31,13 +31,14 @@ def _build_dataframe_manifestations(
 
 
 def render_table_manifestations(
-        data: tuple[Manifestation, ...],
+        data: tuple[Manifestation, ...] | pd.DataFrame,
         columns: type[ManifestationsRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_manifestations(
-        data=data,
-        columns=columns,
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_manifestations(data=data, columns=columns)
     )
 
     edited_df: pd.DataFrame = render_streamlit_table(

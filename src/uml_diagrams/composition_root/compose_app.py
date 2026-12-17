@@ -1,3 +1,4 @@
+from functools import partial
 from pathlib import Path
 
 from uml_diagrams.composition_root.app_container import ApplicationContainer
@@ -27,7 +28,10 @@ def compose_app(*, project_root: Path) -> ApplicationContainer:
     deployment = compose_deployment(config=runtime.app_config)
 
     page_renderers = {
-        "deployment-diagram": deployment_page.render,
+        "deployment-diagram": partial(
+            deployment_page.render,
+            dependencies=deployment,
+        ),
         "component-diagram": component_page.render,
         "activity-diagram": activity_page.render,
         "sequence-diagram": sequence_page.render,

@@ -27,18 +27,12 @@ def run_standalone_app(*, project_root: Path) -> None:
         )
     )
     dependencies = compose_deployment(config=runtime.app_config)
-    load_data = dependencies.load_tables_controller.run_load_tables_use_case()
-
-    # --- RENDER APP
 
     run_app(
         project_root=project_root,
-        config=runtime.app_config,
-        load_tables_app=load_data,
-        save_tables_controller=dependencies.save_tables_controller,
-        diagram_image_controller=dependencies.diagram_image_controller,
-        favicon_path_file=None,
+        dependencies=dependencies,
         project_title=None,
+        favicon_path_file=None,
     )
 
 

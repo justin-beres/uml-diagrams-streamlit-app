@@ -1,9 +1,9 @@
 # UML Diagram Streamlit App
 
 This repository contains one Streamlit application shell and independently
-reusable diagram packages. The unified app currently presents five pages; only
-the existing deployment implementation is complete, and it remains available
-through a separate standalone launch command until its Phase 3 integration.
+reusable diagram packages. The unified app presents five pages. The deployment
+page uses the completed deployment implementation; the other pages remain
+placeholders.
 
 ## Environment setup
 
@@ -27,15 +27,19 @@ python -m streamlit run src/main/main.py
 
 The left navigation contains:
 
-- **Deployment Diagram** ? placeholder; integration of the existing deployment
-  editor is scheduled for Phase 3.
-- **Component Diagram** ? functionality under development.
-- **Activity Diagram** ? functionality under development.
-- **Sequence Diagram** ? functionality under development.
-- **Quality Attribute Utility Tree** ? functionality under development.
+- **Deployment Diagram** — eight editable source tables, individual explicit
+  saves, validation, and diagram preview/download.
+- **Component Diagram** — functionality under development.
+- **Activity Diagram** — functionality under development.
+- **Sequence Diagram** — functionality under development.
+- **Quality Attribute Utility Tree** — functionality under development.
 
-The unified page lifecycle and navigation are in place, but these pages do not
-yet provide diagram editing or generation.
+Deployment table drafts are held in the current Streamlit session. They survive
+navigation between pages, but a save is required to write changes to CSV files.
+Show Diagram uses the current drafts and does not save them. A preview is cleared
+with a message when its source tables change; an unchanged preview remains when
+you navigate away and return. Unsaved drafts are session data and do not survive
+a server restart.
 
 ## Run the standalone deployment application
 
@@ -43,11 +47,9 @@ yet provide diagram editing or generation.
 python -m streamlit run src/uml_diagrams/diagrams/deployment/main.py
 ```
 
-This launches the existing deployment application with its eight editable
-source tables, per-table saves, validation, and preview/download flow. Diagram
-preview uses current editor values and does not implicitly save CSV changes.
-This standalone app remains the working deployment GUI; the unified
-Deployment Diagram page is still a placeholder.
+This launches the same deployment page renderer in a standalone Streamlit
+shell. Both launchers use the same eight editable tables, per-table saves,
+validation, and preview/download flow.
 
 ## Run tests
 

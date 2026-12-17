@@ -128,7 +128,6 @@ def test_router_registers_five_stable_pages_and_defaults_to_deployment(
 @pytest.mark.parametrize(
     ("render", "title", "message"),
     (
-        (deployment_page.render, "Deployment Diagram", "scheduled for Phase 3"),
         (component_page.render, "Component Diagram", "under development"),
         (activity_page.render, "Activity Diagram", "under development"),
         (sequence_page.render, "Sequence Diagram", "under development"),
@@ -157,7 +156,7 @@ def test_each_placeholder_page_renders_in_streamlit(
     assert message in app.info[0].value
 
 
-def test_unified_entry_point_runs_deployment_placeholder() -> None:
+def test_unified_entry_point_runs_integrated_deployment_page() -> None:
     app = AppTest.from_file(
         str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
         default_timeout=20,
@@ -165,7 +164,9 @@ def test_unified_entry_point_runs_deployment_placeholder() -> None:
 
     assert len(app.exception) == 0, [exception.message for exception in app.exception]
     assert app.title[0].value == "Deployment Diagram"
-    assert "scheduled for Phase 3" in app.info[0].value
+    assert len(app.expander) == 8
+    assert len(app.data_editor) == 8
+    assert sum(button.label == "Save Changes" for button in app.button) == 8
 
 
 def test_legacy_pca_gui_cleanup_remains_in_place() -> None:

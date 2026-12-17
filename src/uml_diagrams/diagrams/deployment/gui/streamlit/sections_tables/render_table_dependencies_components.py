@@ -35,11 +35,15 @@ def _build_dataframe_nodes(
 
 
 def render_table_component_dependencies(
-        data: tuple[ComponentDependency, ...],
+        data: tuple[ComponentDependency, ...] | pd.DataFrame,
         columns: type[ComponentDependenciesRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_nodes(data=data, columns=columns)
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_nodes(data=data, columns=columns)
+    )
 
     edited_df: pd.DataFrame = render_streamlit_table(
         title=title,

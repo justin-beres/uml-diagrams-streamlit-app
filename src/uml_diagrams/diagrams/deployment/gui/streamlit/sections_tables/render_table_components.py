@@ -33,11 +33,15 @@ def _build_dataframe_components(
 
 
 def render_table_components(
-        data: tuple[DeploymentComponent, ...],
+        data: tuple[DeploymentComponent, ...] | pd.DataFrame,
         columns: type[ComponentsRawColumns],
         title: str,
 ) -> pd.DataFrame:
-    df = _build_dataframe_components(data=data, columns=columns)
+    df = (
+        data.copy()
+        if isinstance(data, pd.DataFrame)
+        else _build_dataframe_components(data=data, columns=columns)
+    )
 
     edited_df: pd.DataFrame = render_streamlit_table(
         title=title,

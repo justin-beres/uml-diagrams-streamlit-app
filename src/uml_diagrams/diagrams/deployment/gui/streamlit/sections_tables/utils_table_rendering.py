@@ -26,7 +26,7 @@ def render_streamlit_table(
 
     edited_df = st.data_editor(
         df,
-        key=f"{label}_editor",
+        key=f"deployment:{label}:editor",
         num_rows="dynamic",
         width="stretch",
         hide_index=True,
