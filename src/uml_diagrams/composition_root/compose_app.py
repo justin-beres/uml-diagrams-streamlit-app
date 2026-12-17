@@ -1,0 +1,45 @@
+from pathlib import Path
+
+from uml_diagrams.composition_root.app_container import ApplicationContainer
+from uml_diagrams.composition_root.compose_deployment import compose_deployment
+from uml_diagrams.diagrams.deployment.composition_root.compose_root_config import (
+    load_runtime_config,
+)
+from uml_diagrams.gui.streamlit.app import StreamlitApp
+from uml_diagrams.gui.streamlit.pages import (
+    activity_page,
+    component_page,
+    deployment_page,
+    sequence_page,
+    utility_tree_page,
+)
+
+
+APP_TITLE = "Software Architecture Diagram Studio"
+DEFAULT_PAGE_ID = "deployment-diagram"
+FAVICON_RELATIVE_PATH = Path(
+    "src/uml_diagrams/diagrams/deployment/gui/streamlit/static/favicon/favicon.ico"
+)
+
+
+def compose_app(*, project_root: Path) -> ApplicationContainer:
+    runtime = load_runtime_config(project_root=project_root)
+    deployment = compose_deployment(config=runtime.app_config)
+
+    page_renderers = {
+        "deployment-diagram": deployment_page.render,
+        "component-diagram": component_page.render,
+        "activity-diagram": activity_page.render,
+        "sequence-diagram": sequence_page.render,
+        "quality-attribute-utility-tree": utility_tree_page.render,
+    }
+    streamlit_app = StreamlitApp(
+        app_name=APP_TITLE,
+        page_icon=project_root / FAVICON_RELATIVE_PATH,
+        default_page_id=DEFAULT_PAGE_ID,
+        page_renderers=page_renderers,
+    )
+    return ApplicationContainer(
+        streamlit_app=streamlit_app,
+        deployment=deployment,
+    )

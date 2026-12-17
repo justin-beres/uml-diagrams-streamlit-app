@@ -3,7 +3,7 @@
 """
 Terminal shell call:
 
-python -m streamlit run src/deployment/main.py
+python -m streamlit run src/uml_diagrams/diagrams/deployment/main.py
 
 """
 
@@ -15,16 +15,8 @@ from uml_diagrams.diagrams.deployment.composition_root.compose_root_config impor
     DeploymentRuntimeConfiguration,
     load_runtime_config,
 )
-from uml_diagrams.diagrams.deployment.composition_root.compose_app_load_tables import (
-    build_app_load_tables
-)
-
-from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import DeploymentData
-from uml_diagrams.diagrams.deployment.composition_root.compose_app_save_tables import (
-    build_app_save_tables_controller,
-)
-from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
-    SaveTablesController,
+from uml_diagrams.composition_root.compose_deployment import (
+    compose_deployment,
 )
 
 
@@ -34,24 +26,17 @@ def run_standalone_app(*, project_root: Path) -> None:
             project_root=project_root,
         )
     )
-    # --- BUILD APP
-
-    load_data_app: DeploymentData = (
-        build_app_load_tables(
-            config=runtime.app_config,
-        )
-    )
-    save_tables_controller: SaveTablesController = (
-        build_app_save_tables_controller(config=runtime.app_config)
-    )
+    dependencies = compose_deployment(config=runtime.app_config)
+    load_data = dependencies.load_tables_controller.run_load_tables_use_case()
 
     # --- RENDER APP
 
     run_app(
         project_root=project_root,
         config=runtime.app_config,
-        load_tables_app=load_data_app,
-        save_tables_controller=save_tables_controller,
+        load_tables_app=load_data,
+        save_tables_controller=dependencies.save_tables_controller,
+        diagram_image_controller=dependencies.diagram_image_controller,
         favicon_path_file=None,
         project_title=None,
     )

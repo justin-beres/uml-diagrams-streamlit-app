@@ -1,60 +1,54 @@
-# src/gui/streamlit/routing/router.py
+from collections.abc import Callable, Mapping
 
 import streamlit as st
 
 
-def _validate_pages(
-        default_page_id: str,
-):
-    valid_page_ids = {"component-page", "deployment-page"}
-
-    if default_page_id not in valid_page_ids:
-        raise ValueError(
-            f"Unknown default_page_id: {default_page_id!r}. "
-            f"Expected one of: {sorted(valid_page_ids)}"
-        )
-
-
-def _set_navigation_panel_formatting():
-    return (
-        st.markdown(
-            """
-            <style>
-            [data-testid="stSidebarNav"] a p {
-                font-size: 1.15rem;
-            }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
-    )
+DEFAULT_PAGE_ID = "deployment-diagram"
+PAGE_SPECS: tuple[tuple[str, str], ...] = (
+    ("deployment-diagram", "Deployment Diagram"),
+    ("component-diagram", "Component Diagram"),
+    ("activity-diagram", "Activity Diagram"),
+    ("sequence-diagram", "Sequence Diagram"),
+    ("quality-attribute-utility-tree", "Quality Attribute Utility Tree"),
+)
 
 
 def run_router(
-        default_page_id: str,
-        component_page,
-        deployment_page,
-):
-    _validate_pages(default_page_id)
+    *,
+    page_renderers: Mapping[str, Callable[[], None]],
+    default_page_id: str = DEFAULT_PAGE_ID,
+) -> None:
+    valid_ids = {page_id for page_id, _ in PAGE_SPECS}
+    if default_page_id not in valid_ids:
+        raise ValueError(
+            f"Unknown default page {default_page_id!r}; expected one of "
+            f"{sorted(valid_ids)}."
+        )
 
-    selected_page = st.navigation(
-        [
-            st.Page(
-                component_page.render,
-                title="Component",
-                url_path="component-diagram",
-                default=default_page_id == "component-page",
-            ),
-            st.Page(
-                deployment_page.render,
-                title="Deployment",
-                url_path="deployment-diagram",
-                default=default_page_id == "deployment-page",
-            ),
-        ],
-        position="sidebar",
+    missing_renderers = valid_ids - page_renderers.keys()
+    if missing_renderers:
+        raise ValueError(
+            f"Missing page renderers for: {', '.join(sorted(missing_renderers))}."
+        )
+
+    pages = [
+        st.Page(
+            page_renderers[page_id],
+            title=title,
+            url_path=page_id,
+            default=page_id == default_page_id,
+        )
+        for page_id, title in PAGE_SPECS
+    ]
+    selected_page = st.navigation(pages, position="sidebar")
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebarNav"] a p {
+            font-size: 1.15rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
-
-    _set_navigation_panel_formatting()
-
     selected_page.run()

@@ -1,12 +1,7 @@
 # src/deployment/composition_root/compose_app_load_tables.py
 
-from dataclasses import dataclass
-
 from uml_diagrams.diagrams.deployment.application.tables.deployment_relationship_table_ports import (
     RelationshipTablesCsvReaderPort,
-)
-from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
-    DeploymentData,
 )
 from uml_diagrams.diagrams.deployment.application.tables.load_tables_use_case import (
     LoadRelationshipTablesUseCase
@@ -14,26 +9,17 @@ from uml_diagrams.diagrams.deployment.application.tables.load_tables_use_case im
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_models import (
     AppConfig
 )
-from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files import (
-    DeploymentCsvReader,
-)
 from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
     LoadTablesController
 )
-from uml_diagrams.diagrams.deployment.interface_adapters.load_tables_presenter import (
-    DeploymentPresenter
+from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files import (
+    DeploymentCsvReader,
 )
 
 
-@dataclass(frozen=True, slots=True)
-class DeploymentDiagramAppContainer:
-    deployment_controller: LoadTablesController
-    deployment_presenter: DeploymentPresenter
-
-
-def build_app_load_tables(
+def build_app_load_tables_controller(
         config: AppConfig,
-) -> DeploymentData:
+) -> LoadTablesController:
     relationship_table_csv_reader: RelationshipTablesCsvReaderPort = DeploymentCsvReader(
         nodes_path=config.nodes_csv_path,
         artifacts_path=config.artifacts_csv_path,
@@ -49,7 +35,4 @@ def build_app_load_tables(
         load_raw_data_tables_service=relationship_table_csv_reader,
     )
 
-    controller = LoadTablesController(
-        use_case=load_tables_uc,
-    )
-    return controller.run_load_tables_use_case()
+    return LoadTablesController(use_case=load_tables_uc)
