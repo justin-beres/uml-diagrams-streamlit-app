@@ -1,25 +1,15 @@
 # src/main/main.py
 
-"""
-Streamlit entry point: python -m streamlit run src/main/main.py.
-"""
+"""Transitional Streamlit entry point for the standalone deployment app."""
 
 from pathlib import Path
-import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.main.compose_streamlit_app import (
-    build_streamlit_app
-)
+from uml_diagrams.diagrams.deployment.main import run_standalone_app
 
 
 def main() -> None:
-    build_streamlit_app(
-        project_root=PROJECT_ROOT,
-    ).run()
+    project_root = Path(__file__).resolve().parents[2]
+    run_standalone_app(project_root=project_root)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+from binascii import crc32
+from hashlib import sha256
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from zlib import compress
+
+from streamlit.testing.v1 import AppTest
+
+import uml_diagrams.diagrams.deployment.gui.streamlit.app as deployment_ui
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _png_chunk(kind: bytes, data: bytes) -> bytes:
+    checksum = crc32(kind + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", checksum)
+
+
+def _one_pixel_png() -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"".join(
+        (
+            _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)),
+            _png_chunk(b"IDAT", compress(b"\x00\xff\xff\xff")),
+            _png_chunk(b"IEND", b""),
+        )
+    )
+
+
+def test_standalone_page_has_eight_editors_and_explicit_save_controls() -> None:
+    app = AppTest.from_file(
+        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        default_timeout=20,
+    ).run()
+
+    assert len(app.exception) == 0, [exception.message for exception in app.exception]
+    assert len(app.expander) == 8
+    assert len(app.data_editor) == 8
+    assert sum(button.label == "Save Changes" for button in app.button) == 8
+    assert sum(button.label == "Show Diagram" for button in app.button) == 1
+
+
+def test_preview_shows_download_and_does_not_write_source_csvs(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    png_path = tmp_path / "preview.png"
+    png_path.write_bytes(_one_pixel_png())
+    generated_node_names: list[str] = []
+
+    def render_diagram(request, config):
+        generated_node_names.append(request.deployment_data.nodes[0].name)
+        return png_path
+
+    monkeypatch.setattr(
+        deployment_ui,
+        "build_app_diagram_image",
+        render_diagram,
+    )
+
+    source_paths = sorted((REPOSITORY_ROOT / "data" / "deployment").glob("*.csv"))
+    before = {path.name: sha256(path.read_bytes()).digest() for path in source_paths}
+    result_paths = sorted(
+        (REPOSITORY_ROOT / "data" / "deployment" / "results").iterdir()
+    )
+    results_before = {
+        path.name: sha256(path.read_bytes()).digest() for path in result_paths
+    }
+    app = AppTest.from_file(
+        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        default_timeout=20,
+    ).run()
+    app.session_state["nodes_editor"] = {
+        "edited_rows": {"0": {"Name": "Unsaved preview edit"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    next(button for button in app.button if button.key == "show_diagram").click().run()
+
+    assert len(app.exception) == 0, [exception.message for exception in app.exception]
+    assert any(
+        button.label == "Download Diagram"
+        for button in app.get("download_button")
+    )
+    assert generated_node_names == ["Unsaved preview edit"]
+    after = {path.name: sha256(path.read_bytes()).digest() for path in source_paths}
+    assert after == before
+    results_after = {
+        path.name: sha256(path.read_bytes()).digest()
+        for path in (REPOSITORY_ROOT / "data" / "deployment" / "results").iterdir()
+    }
+    assert results_after == results_before
+
+
+def test_invalid_editor_data_prevents_diagram_generation(monkeypatch) -> None:
+    generation_called = False
+
+    def render_diagram(request, config):
+        nonlocal generation_called
+        generation_called = True
+        raise AssertionError("Invalid editor data must not reach diagram rendering.")
+
+    monkeypatch.setattr(deployment_ui, "build_app_diagram_image", render_diagram)
+    app = AppTest.from_file(
+        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        default_timeout=20,
+    ).run()
+    app.session_state["nodes_editor"] = {
+        "edited_rows": {"0": {"ID": "invalid id"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    next(button for button in app.button if button.key == "show_diagram").click().run()
+
+    assert len(app.exception) == 0, [exception.message for exception in app.exception]
+    assert not generation_called
+    assert any("must start with a letter" in error.value for error in app.error)

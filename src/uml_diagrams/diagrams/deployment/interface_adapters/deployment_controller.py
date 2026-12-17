@@ -1,0 +1,73 @@
+# src/deployment/interface_adapters/deployment_controller.py
+
+"""
+from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    DeploymentDiagramRequest,
+    DeploymentDiagramResult,
+)
+from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
+    GenerateDeploymentDiagramUseCase
+)
+"""
+
+from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    DeploymentData,
+    LoadRelationshipTablesResult,
+)
+from uml_diagrams.diagrams.deployment.application.tables.load_tables_use_case import (
+    LoadRelationshipTablesUseCase,
+)
+from uml_diagrams.diagrams.deployment.application.tables.save_relationship_tables_use_case import (
+    SaveRelationshipTablesUseCase,
+)
+from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
+    GenerateDeploymentPumlScriptUseCase
+)
+
+from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    DeploymentDiagramRequest,
+    DeploymentDiagramResult,
+)
+
+
+class LoadTablesController:
+    def __init__(
+            self,
+            use_case: LoadRelationshipTablesUseCase,
+    ):
+        self._use_case = use_case
+
+    def run_load_tables_use_case(
+            self,
+    ) -> DeploymentData:
+        result: LoadRelationshipTablesResult = self._use_case.execute()
+        return result.deployment_data
+
+
+class SaveTablesController:
+    def __init__(self, use_case: SaveRelationshipTablesUseCase):
+        self._use_case = use_case
+
+    def run_save_tables_use_case(
+            self,
+            table_name: str,
+            data: DeploymentData,
+    ) -> None:
+        self._use_case.execute(table_name=table_name, data=data)
+
+
+class GenerateScriptController:
+    def __init__(
+            self,
+            use_case: GenerateDeploymentPumlScriptUseCase,
+    ):
+        self._use_case = use_case
+
+    def run_generate_puml_script(
+            self,
+            request: DeploymentDiagramRequest,
+    ):
+        result: DeploymentDiagramResult = self._use_case.execute(
+            request=request
+        )
+        return result  # result.plan_uml_script
