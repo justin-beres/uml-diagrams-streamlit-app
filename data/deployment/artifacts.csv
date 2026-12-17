@@ -1,0 +1,5 @@
+id,name,deployed_to_node_id
+pca_model_app,Streamlit App,streamlit_runtime
+streamlit_secrets,Secrets Config,streamlit_runtime
+github_repo,App Source Repo%n()• requirements.txt%n()• pyproject.toml,github_host
+app_config,.streamlit/config.toml,streamlit_runtime

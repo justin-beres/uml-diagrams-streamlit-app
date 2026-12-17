@@ -1,0 +1,30 @@
+@startuml
+skinparam nodesep 60
+skinparam ranksep 80
+title "System-Level UML Deployment Diagram"
+
+node "Desktop or Mobile Device" <<device>> as user_computer {
+    node "Web Browser" <<executionEnvironment>> as web_browser
+}
+
+node "Streamlit Community Cloud" <<node>> as streamlit_host {
+    node "Streamlit Runtime" <<executionEnvironment>> as streamlit_runtime {
+        artifact "Streamlit App" <<artifact>> as pca_model_app
+        artifact "Secrets Config" <<artifact>> as streamlit_secrets
+        artifact ".streamlit/config.toml" <<artifact>> as app_config
+        component "Streamlit Server" <<component>> as app_server
+    }
+}
+
+node "GitHub Host" <<node>> as github_host {
+    artifact "App Source Repo%n()• requirements.txt%n()• pyproject.toml" <<artifact>> as github_repo
+}
+
+node "Firebase Authentication Service" <<node>> as firebase_auth_host
+
+github_host -- streamlit_host : HTTPS%n()Source Retrieval
+web_browser -- streamlit_runtime : HTTPS / WSS
+firebase_auth_host -- streamlit_runtime : HTTPS%n()REST/JSON
+app_server ..> app_config : use
+pca_model_app ..> streamlit_secrets : use
+@enduml

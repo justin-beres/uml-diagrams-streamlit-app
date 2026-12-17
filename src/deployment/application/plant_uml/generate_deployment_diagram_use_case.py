@@ -1,0 +1,29 @@
+# src/deployment/application/generate_deployment_diagram_use_case.py
+
+from src.deployment.application.plant_uml.generate_deployment_uml_service import (
+    GenerateDeploymentPlantUmlService,
+)
+from src.deployment.application.deployment_diagram_dtos import (
+    DeploymentDiagramRequest,
+    DeploymentDiagramResult,
+)
+
+
+class GenerateDeploymentPumlScriptUseCase:
+    def __init__(
+            self,
+            generate_deployment_uml_service: GenerateDeploymentPlantUmlService,
+    ):
+        self._generate_deployment_uml = generate_deployment_uml_service
+
+    def execute(
+            self,
+            request: DeploymentDiagramRequest,
+    ) -> DeploymentDiagramResult:
+        puml_text: str = self._generate_deployment_uml.generate(
+            data=request.deployment_data,
+        )
+
+        return DeploymentDiagramResult(
+            plan_uml_script=puml_text
+        )
