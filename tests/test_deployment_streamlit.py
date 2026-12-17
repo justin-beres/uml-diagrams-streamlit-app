@@ -9,7 +9,9 @@ from zlib import compress
 
 from streamlit.testing.v1 import AppTest
 
-import uml_diagrams.diagrams.deployment.gui.streamlit.app as deployment_ui
+from uml_diagrams.diagrams.deployment.composition_root.compose_app_diagram_image import (
+    DeploymentDiagramImageController,
+)
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +34,7 @@ def _one_pixel_png() -> bytes:
 
 def test_standalone_page_has_eight_editors_and_explicit_save_controls() -> None:
     app = AppTest.from_file(
-        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        str(REPOSITORY_ROOT / "src" / "uml_diagrams" / "diagrams" / "deployment" / "main.py"),
         default_timeout=20,
     ).run()
 
@@ -51,13 +53,13 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
     png_path.write_bytes(_one_pixel_png())
     generated_node_names: list[str] = []
 
-    def render_diagram(request, config):
+    def render_diagram(controller, request):
         generated_node_names.append(request.deployment_data.nodes[0].name)
         return png_path
 
     monkeypatch.setattr(
-        deployment_ui,
-        "build_app_diagram_image",
+        DeploymentDiagramImageController,
+        "generate",
         render_diagram,
     )
 
@@ -70,7 +72,7 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
         path.name: sha256(path.read_bytes()).digest() for path in result_paths
     }
     app = AppTest.from_file(
-        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        str(REPOSITORY_ROOT / "src" / "uml_diagrams" / "diagrams" / "deployment" / "main.py"),
         default_timeout=20,
     ).run()
     app.session_state["nodes_editor"] = {
@@ -98,14 +100,18 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
 def test_invalid_editor_data_prevents_diagram_generation(monkeypatch) -> None:
     generation_called = False
 
-    def render_diagram(request, config):
+    def render_diagram(controller, request):
         nonlocal generation_called
         generation_called = True
         raise AssertionError("Invalid editor data must not reach diagram rendering.")
 
-    monkeypatch.setattr(deployment_ui, "build_app_diagram_image", render_diagram)
+    monkeypatch.setattr(
+        DeploymentDiagramImageController,
+        "generate",
+        render_diagram,
+    )
     app = AppTest.from_file(
-        str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
+        str(REPOSITORY_ROOT / "src" / "uml_diagrams" / "diagrams" / "deployment" / "main.py"),
         default_timeout=20,
     ).run()
     app.session_state["nodes_editor"] = {

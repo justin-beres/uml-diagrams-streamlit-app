@@ -9,7 +9,7 @@ from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import
     DeploymentDiagramRequest,
 )
 from uml_diagrams.diagrams.deployment.composition_root.compose_app_diagram_image import (
-    build_app_diagram_image,
+    DeploymentDiagramImageController,
 )
 from uml_diagrams.diagrams.deployment.gui.streamlit.render_tables_screen import (
     render_tables_screen,
@@ -67,6 +67,7 @@ def run_app(
         project_title: str | None,
         load_tables_app: DeploymentData,
         save_tables_controller: SaveTablesController,
+        diagram_image_controller: DeploymentDiagramImageController,
         favicon_path_file: Path | str | None = None,
 ) -> None:
     favicon: Path = _validate_favicon(
@@ -125,10 +126,7 @@ def run_app(
                 edited_tables
             )
             request = DeploymentDiagramRequest(deployment_data=edited_data)
-            generated_diagram_path = build_app_diagram_image(
-                request=request,
-                config=config,
-            )
+            generated_diagram_path = diagram_image_controller.generate(request)
             generated_diagram_png = generated_diagram_path.read_bytes()
             if not generated_diagram_png:
                 raise RuntimeError("The generated PNG file is empty.")

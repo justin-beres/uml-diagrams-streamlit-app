@@ -1,18 +1,13 @@
 # UML Diagram Streamlit App
 
-Phase 1 packages the reusable diagram code under `uml_diagrams` and keeps the
-deployment Streamlit interface available as a transitional standalone app.
-
-The deployment source tables are in `data/deployment/`. Runtime paths are
-configured in `config/config.json`; relative paths are resolved from the
-repository root. The PlantUML renderer uses Java and the JAR in
-`resources/plantuml/`. `packages.txt` declares the headless Java runtime for
-Streamlit Community Cloud; install a Java runtime locally for PNG rendering.
+This repository contains one Streamlit application shell and independently
+reusable diagram packages. The unified app currently presents five pages; only
+the existing deployment implementation is complete, and it remains available
+through a separate standalone launch command until its Phase 3 integration.
 
 ## Environment setup
 
-Use Python 3.12 or newer, then install the app and its development tools from
-the repository root:
+Use Python 3.12 or newer from the repository root:
 
 ```powershell
 python -m venv .venv
@@ -20,20 +15,42 @@ python -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
-## Verify package and tests
+The deployment renderer uses Java and the PlantUML JAR in
+`resources/plantuml/`. `packages.txt` declares the headless Java runtime for
+Streamlit Community Cloud.
 
-```powershell
-python -c "import uml_diagrams; from uml_diagrams.diagrams.deployment.application.deployment_data_validation import validate_deployment_data; print(uml_diagrams.__file__)"
-python -m pytest
-```
-
-## Run the standalone deployment app
+## Run the unified application
 
 ```powershell
 python -m streamlit run src/main/main.py
 ```
 
-The app supports editing and saving the eight deployment CSV tables and
-previewing/downloading a PNG generated from the current editor values. Preview
-generation does not save CSV changes. The component package remains an
-experimental generator and is not integrated into the Streamlit app.
+The left navigation contains:
+
+- **Deployment Diagram** ? placeholder; integration of the existing deployment
+  editor is scheduled for Phase 3.
+- **Component Diagram** ? functionality under development.
+- **Activity Diagram** ? functionality under development.
+- **Sequence Diagram** ? functionality under development.
+- **Quality Attribute Utility Tree** ? functionality under development.
+
+The unified page lifecycle and navigation are in place, but these pages do not
+yet provide diagram editing or generation.
+
+## Run the standalone deployment application
+
+```powershell
+python -m streamlit run src/uml_diagrams/diagrams/deployment/main.py
+```
+
+This launches the existing deployment application with its eight editable
+source tables, per-table saves, validation, and preview/download flow. Diagram
+preview uses current editor values and does not implicitly save CSV changes.
+This standalone app remains the working deployment GUI; the unified
+Deployment Diagram page is still a placeholder.
+
+## Run tests
+
+```powershell
+python -m pytest
+```

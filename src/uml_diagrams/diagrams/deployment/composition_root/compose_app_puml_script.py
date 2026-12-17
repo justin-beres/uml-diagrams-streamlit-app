@@ -3,10 +3,6 @@
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_uml_service import (
     GenerateDeploymentPlantUmlService,
 )
-from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
-    DeploymentDiagramRequest,
-    DeploymentDiagramResult,
-)
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
     GenerateDeploymentPumlScriptUseCase,
 )
@@ -15,9 +11,8 @@ from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller i
 )
 
 
-def build_app_generate_puml_script(
-        request: DeploymentDiagramRequest,
-) -> DeploymentDiagramResult:
+def build_app_generate_puml_script_controller(
+) -> GenerateScriptController:
     generate_deployment_puml = GenerateDeploymentPlantUmlService()
     use_case = GenerateDeploymentPumlScriptUseCase(
         generate_deployment_uml_service=generate_deployment_puml,
@@ -27,4 +22,4 @@ def build_app_generate_puml_script(
         use_case=use_case,
     )
 
-    return controller.run_generate_puml_script(request=request)
+    return controller
