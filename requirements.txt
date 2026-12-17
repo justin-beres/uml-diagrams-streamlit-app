@@ -1,2 +1,2 @@
 # pyproject.toml is the authoritative dependency declaration.
--e .[dev]
+-e .

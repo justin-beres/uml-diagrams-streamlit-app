@@ -1,0 +1,9 @@
+{
+  "deployment": {
+    "data_directory": "data/deployment",
+    "results_directory": "data/deployment/results"
+  },
+  "plantuml": {
+    "jar_file": "resources/plantuml/plantuml-mit-1.2026.10.jar"
+  }
+}

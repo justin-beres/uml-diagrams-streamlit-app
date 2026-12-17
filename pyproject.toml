@@ -1,20 +1,30 @@
 [project]
-name = "uml-diagram-creator"
+name = "uml-diagrams-streamlit-app"
 version = "0.1.0"
-description = "Create UML diagrams-- Deployment, Component-- from re-usable modules, with Streamlit UI."
+description = "Reusable UML diagram generation with a Streamlit interface."
 requires-python = ">=3.12"
 
 dependencies = [
     "streamlit>=1.56,<2.0",
-    "requests>=2.31,<3",
-    "python-dotenv>=1.0,<2",
+    "pandas>=2.2,<4.0",
 ]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<10",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["deployment*"]
+include = ["uml_diagrams*"]
 
 [tool.setuptools.package-data]
-auth_firebase = [
-    "gui/streamlit/static/favicon/*",
+"uml_diagrams.diagrams.deployment.gui.streamlit.static.favicon" = [
+    "*.ico",
+    "*.png",
+    "*.webmanifest",
 ]
