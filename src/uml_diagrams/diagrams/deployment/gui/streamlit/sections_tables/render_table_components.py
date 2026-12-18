@@ -7,12 +7,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import ComponentsRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import ComponentsTableColumns
 
 
 def _build_dataframe_components(
         data: tuple[DeploymentComponent, ...],
-        columns: type[ComponentsRawColumns],
+        columns: type[ComponentsTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -34,7 +34,7 @@ def _build_dataframe_components(
 
 def render_table_components(
         data: tuple[DeploymentComponent, ...] | pd.DataFrame,
-        columns: type[ComponentsRawColumns],
+        columns: type[ComponentsTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (

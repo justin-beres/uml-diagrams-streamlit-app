@@ -11,6 +11,9 @@ from uml_diagrams.diagrams.component.application.dtos import (
 from uml_diagrams.diagrams.component.application.validation import (
     ComponentDataValidationError,
 )
+from uml_diagrams.diagrams.component.application.use_cases.save_component_table import (
+    InvalidPersistedComponentModelError,
+)
 from uml_diagrams.diagrams.component.gui.streamlit.component_table_mapper import (
     component_data_from_tables,
     tables_from_component_data,
@@ -69,6 +72,14 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
     for table_name in save_requests:
         try:
             draft_data = component_data_from_tables(edited_tables)
+        except (ValueError, KeyError, TypeError) as exc:
+            st.error(
+                "The edited component diagram contains invalid data and was not "
+                f"saved. Correct the reported values first. Details: {exc}"
+            )
+            continue
+
+        try:
             result = dependencies.save_table_controller.execute(
                 SaveComponentTableRequest(
                     table_name=table_name,
@@ -80,15 +91,22 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
                 result.persisted_component_diagram_data
             )
             st.success(f"Saved {table_name.replace('_', ' ')}.")
+        except InvalidPersistedComponentModelError as exc:
+            st.error(
+                f"Saving the {table_name.replace('_', ' ')} table would make the "
+                "persisted component diagram invalid. Save referenced records "
+                "first, or remove dependent relationships before deleting "
+                f"referenced records. Details: {exc}"
+            )
         except ComponentDataValidationError as exc:
             st.error(
-                f"Could not save the {table_name.replace('_', ' ')} table. "
-                "Saving this table must leave persisted component data valid. "
-                f"Save referenced rows first where applicable. Details: {exc}"
+                "The edited component diagram contains invalid data. Correct the "
+                f"reported validation errors before saving. Details: {exc}"
             )
         except (OSError, ValueError, RuntimeError) as exc:
             st.error(
-                f"Could not write the {table_name.replace('_', ' ')} table: {exc}"
+                f"The {table_name.replace('_', ' ')} table could not be saved. "
+                f"Your edits have been retained. Details: {exc}"
             )
 
     if st.button("Show Diagram", key="component:show-diagram"):

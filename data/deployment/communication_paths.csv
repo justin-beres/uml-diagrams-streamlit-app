@@ -2,3 +2,4 @@ source_node_id,target_node_id,protocol
 github_host,streamlit_host,HTTPS%n()Source Retrieval
 web_browser,streamlit_runtime,HTTPS / WSS
 firebase_auth_host,streamlit_runtime,HTTPS%n()REST/JSON
+google_sheets_host,streamlit_runtime,HTTPS%n()REST/JSON

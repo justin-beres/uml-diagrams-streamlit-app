@@ -7,12 +7,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import NodeDependenciesRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import NodeDependenciesTableColumns
 
 
 def _build_dataframe_dependencies_nodes(
         data: tuple[NodeDependency, ...],
-        columns: type[NodeDependenciesRawColumns],
+        columns: type[NodeDependenciesTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -33,7 +33,7 @@ def _build_dataframe_dependencies_nodes(
 
 def render_table_dependencies_nodes(
         data: tuple[NodeDependency, ...] | pd.DataFrame,
-        columns: type[NodeDependenciesRawColumns],
+        columns: type[NodeDependenciesTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (

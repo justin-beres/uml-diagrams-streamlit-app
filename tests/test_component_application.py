@@ -23,6 +23,7 @@ from uml_diagrams.diagrams.component.application.use_cases.load_component_tables
     LoadComponentTablesUseCase,
 )
 from uml_diagrams.diagrams.component.application.use_cases.save_component_table import (
+    InvalidPersistedComponentModelError,
     SaveComponentTableUseCase,
 )
 from uml_diagrams.diagrams.component.application.validation import (
@@ -540,7 +541,7 @@ def test_save_selected_table_rejects_references_to_unsaved_components() -> None:
     )
     writer = RecordingWriter()
 
-    with pytest.raises(ComponentDataValidationError, match="unknown component"):
+    with pytest.raises(InvalidPersistedComponentModelError, match="unknown component"):
         SaveComponentTableUseCase(writer).execute(
             SaveComponentTableRequest("component_interfaces", draft, persisted)
         )

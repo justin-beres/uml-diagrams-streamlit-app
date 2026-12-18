@@ -11,16 +11,6 @@ from uml_diagrams.diagrams.component.infrastructure.config.component_config impo
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_models import (
     AppConfig,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import (
-    ArtifactsRawColumns,
-    CommunicationPathsRawColumns,
-    ComponentDependenciesRawColumns,
-    ComponentDeploymentsRawColumns,
-    ComponentsRawColumns,
-    ManifestationsRawColumns,
-    NodeDependenciesRawColumns,
-    NodesRawColumns,
-)
 from uml_diagrams.infrastructure.config.path_settings_loader import (
     SettingsError,
     resolve_config_path,
@@ -178,14 +168,6 @@ def _build_deployment_config(project_root: Path, data_directory: Path) -> AppCon
         component_dependencies_csv_path=(
             data_directory / "dependencies_components.csv"
         ).resolve(),
-        column_headers_artifacts=ArtifactsRawColumns,
-        column_headers_communication=CommunicationPathsRawColumns,
-        column_headers_nodes=NodesRawColumns,
-        column_headers_components=ComponentsRawColumns,
-        column_headers_component_deployments=ComponentDeploymentsRawColumns,
-        column_headers_manifestations=ManifestationsRawColumns,
-        column_headers_node_dependencies=NodeDependenciesRawColumns,
-        column_headers_component_dependencies=ComponentDependenciesRawColumns,
     )
 
 

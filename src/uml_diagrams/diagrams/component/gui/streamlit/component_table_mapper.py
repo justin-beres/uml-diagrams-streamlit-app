@@ -14,7 +14,7 @@ from uml_diagrams.diagrams.component.domain.entities import (
     Interface,
     InterfaceDirection,
 )
-from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
+from uml_diagrams.diagrams.component.gui.streamlit.table_definitions import (
     COMPONENT_TABLE_COLUMNS,
 )
 

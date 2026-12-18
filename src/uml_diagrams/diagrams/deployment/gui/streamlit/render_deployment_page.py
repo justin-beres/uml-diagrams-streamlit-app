@@ -54,7 +54,6 @@ def render_deployment_page(
     )
 
     edited_tables, save_requests = render_tables_screen(
-        config=dependencies.config,
         data=source_data,
         project_title=project_title,
         drafts=drafts,

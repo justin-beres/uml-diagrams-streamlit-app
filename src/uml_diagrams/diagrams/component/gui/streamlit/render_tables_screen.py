@@ -5,7 +5,7 @@ from collections.abc import Mapping
 import pandas as pd
 import streamlit as st
 
-from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
+from uml_diagrams.diagrams.component.gui.streamlit.table_definitions import (
     COMPONENT_TABLE_COLUMNS,
 )
 from uml_diagrams.gui.streamlit.shared import render_data_editor

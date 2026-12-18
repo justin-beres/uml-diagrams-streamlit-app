@@ -9,12 +9,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import ComponentDependenciesRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import ComponentDependenciesTableColumns
 
 
 def _build_dataframe_nodes(
         data: tuple[ComponentDependency, ...],
-        columns: type[ComponentDependenciesRawColumns],
+        columns: type[ComponentDependenciesTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -36,7 +36,7 @@ def _build_dataframe_nodes(
 
 def render_table_component_dependencies(
         data: tuple[ComponentDependency, ...] | pd.DataFrame,
-        columns: type[ComponentDependenciesRawColumns],
+        columns: type[ComponentDependenciesTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (

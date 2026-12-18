@@ -7,12 +7,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import ArtifactsRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import ArtifactsTableColumns
 
 
 def _build_dataframe_artifacts(
         data: tuple[DeploymentArtifact, ...],
-        columns: type[ArtifactsRawColumns],
+        columns: type[ArtifactsTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -33,7 +33,7 @@ def _build_dataframe_artifacts(
 
 def render_artifacts_table(
         data: tuple[DeploymentArtifact, ...] | pd.DataFrame,
-        columns: type[ArtifactsRawColumns],
+        columns: type[ArtifactsTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (

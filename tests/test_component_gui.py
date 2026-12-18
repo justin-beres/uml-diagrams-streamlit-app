@@ -192,7 +192,7 @@ def test_persisted_integrity_requires_referenced_component_to_be_saved_first(
     _button(app, "component:component_interfaces:save").click().run()
     assert not app.exception
     assert saved == []
-    assert any("Save referenced rows first" in item.value for item in app.error)
+    assert any("Save referenced records first" in item.value for item in app.error)
 
     _button(app, "component:components:save").click().run()
     assert not app.exception
@@ -229,12 +229,43 @@ def test_invalid_draft_blocks_save_and_generation_without_losing_edits(
     assert not calls
     assert app.error
     assert app.session_state[DRAFTS_KEY]["components"].iloc[0]["id"] == ""
+    assert any("edited component diagram contains invalid data" in item.value for item in app.error)
+    assert not any("persisted component diagram invalid" in item.value for item in app.error)
 
     _button(app, "component:show-diagram").click().run()
     assert not app.exception
     assert not calls
     assert app.error
     assert app.session_state[DRAFTS_KEY]["components"].iloc[0]["id"] == ""
+
+
+def test_writer_failure_reports_persistence_error_and_retains_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed_write(self, table_name, data):
+        raise OSError("simulated disk error")
+
+    monkeypatch.setattr(ComponentCsvWriter, "save_table", failed_write)
+    app = _app()
+    persisted_before = app.session_state[PERSISTED_KEY]
+    app.session_state["component:components:editor"] = {
+        "edited_rows": {0: {"name": "Retained after write failure"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    draft_before_save = app.session_state[DRAFTS_KEY]["components"].copy(deep=True)
+
+    _button(app, "component:components:save").click().run()
+
+    assert not app.exception
+    assert any("could not be saved" in item.value for item in app.error)
+    assert any("Your edits have been retained" in item.value for item in app.error)
+    assert "simulated disk error" in app.error[0].value
+    assert app.session_state[PERSISTED_KEY] is persisted_before
+    pd.testing.assert_frame_equal(
+        app.session_state[DRAFTS_KEY]["components"], draft_before_save
+    )
 
 
 def test_generation_uses_unsaved_drafts_and_never_writes_csv(

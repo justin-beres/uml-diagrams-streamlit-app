@@ -7,12 +7,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import ManifestationsRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import ManifestationsTableColumns
 
 
 def _build_dataframe_manifestations(
         data: tuple[Manifestation, ...],
-        columns: type[ManifestationsRawColumns],
+        columns: type[ManifestationsTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -32,7 +32,7 @@ def _build_dataframe_manifestations(
 
 def render_table_manifestations(
         data: tuple[Manifestation, ...] | pd.DataFrame,
-        columns: type[ManifestationsRawColumns],
+        columns: type[ManifestationsTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (
