@@ -205,10 +205,13 @@ below. Domain and generation tests use deterministic in-memory aggregates;
 persistence tests use independent fixture data rather than mutable application
 source data.
 
-### Activity persistence (under development)
+### Activity application workflow (under development)
 
-Phase 6C adds the activity persistence layer, but the Activity Diagram page is
-still a placeholder. The application sample is stored in `data/activity/`;
+The activity domain, persistence adapters, load/save use cases, headless
+generation use case, and in-process controller are implemented. The unified
+Activity Diagram page is still a placeholder; centralized activity
+configuration, composition, and presentation integration remain pending. The
+application sample is stored in `data/activity/`;
 automated regression tests use an independent canonical dataset under
 `tests/fixtures/activity/`. Persistence tests copy that fixture into a temporary
 directory and never write either checked-in dataset.
@@ -255,3 +258,64 @@ does not provide locking, optimistic concurrency, external-change detection,
 or crash-durability guarantees. Generation readiness and PlantUML compatibility
 are separate from persistence integrity: incomplete but referentially valid
 models can be loaded and saved, while generation applies stricter checks.
+
+The headless generation request contains the complete current `ActivityDiagram`
+draft. `GenerateActivityDiagramUseCase` passes it to the existing activity
+source generator and then to the shared `PlantUmlRendererPort`. The immutable
+result contains the exact PlantUML source and PNG bytes from that operation.
+Generation does not reload or save CSV data and does not write permanent result
+files. Persistence-integrity, generation-readiness, PlantUML compatibility,
+and renderer failures remain separately identifiable. Compatibility errors
+retain structured validation issues; renderer failures are wrapped in
+`ActivityRenderingError` with their original cause chained.
+
+This example shows the implemented headless assembly. Replace both absolute
+paths with paths available on the machine running the script:
+
+```python
+from pathlib import Path
+
+from uml_diagrams.diagrams.activity.application.activity_dtos import (
+    GenerateActivityDiagramRequest,
+)
+from uml_diagrams.diagrams.activity.application.services.plantuml_generator import (
+    ActivityPlantUmlSourceGenerator,
+)
+from uml_diagrams.diagrams.activity.application.use_cases.generate_activity_diagram_use_case import (
+    GenerateActivityDiagramUseCase,
+)
+from uml_diagrams.diagrams.activity.application.use_cases.load_activity_use_case import (
+    LoadActivityUseCase,
+)
+from uml_diagrams.diagrams.activity.application.use_cases.save_activity_table_use_case import (
+    SaveActivityTableUseCase,
+)
+from uml_diagrams.diagrams.activity.infrastructure.persistence.csv_activity_reader import (
+    ActivityCsvReader,
+)
+from uml_diagrams.diagrams.activity.infrastructure.persistence.csv_activity_writer import (
+    ActivityCsvWriter,
+)
+from uml_diagrams.diagrams.activity.interface_adapters.activity_controller import (
+    ActivityController,
+)
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
+    PlantUmlPngRenderer,
+)
+
+data_directory = Path(r"C:\path\to\data\activity")
+plantuml_jar = Path(r"C:\path\to\plantuml.jar")
+controller = ActivityController(
+    LoadActivityUseCase(ActivityCsvReader(data_directory)),
+    SaveActivityTableUseCase(ActivityCsvWriter(data_directory)),
+    GenerateActivityDiagramUseCase(
+        ActivityPlantUmlSourceGenerator(),
+        PlantUmlPngRenderer(plantuml_jar_path=plantuml_jar),
+    ),
+)
+persisted = controller.load()
+draft = persisted  # Replace with an edited immutable ActivityDiagram as needed.
+result = controller.generate(GenerateActivityDiagramRequest(draft))
+print(result.plantuml_source)
+print(f"Generated PNG bytes: {len(result.png_bytes)}")
+```
