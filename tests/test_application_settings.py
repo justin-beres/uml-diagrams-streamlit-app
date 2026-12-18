@@ -14,6 +14,9 @@ from uml_diagrams.infrastructure.config.application_settings import (
     PlantUmlSettings,
     load_application_settings,
 )
+from uml_diagrams.diagrams.activity.infrastructure.config.activity_config import (
+    ActivityConfig,
+)
 
 
 def _write_config(
@@ -21,6 +24,7 @@ def _write_config(
     *,
     deployment_directory: str | Path = "data/deployment",
     component_directory: str | Path | None = "data/component",
+    activity_directory: str | Path | None = "data/activity",
     jar_file: str | Path = "resources/plantuml/custom.jar",
 ) -> Path:
     config_directory = root / "config"
@@ -31,6 +35,8 @@ def _write_config(
     }
     if component_directory is not None:
         value["component"] = {"data_directory": str(component_directory)}
+    if activity_directory is not None:
+        value["activity"] = {"data_directory": str(activity_directory)}
     path = config_directory / "config.json"
     path.write_text(json.dumps(value), encoding="utf-8")
     return path
@@ -45,6 +51,7 @@ def test_loader_returns_typed_settings_and_preserves_config_file_values(
 
     assert isinstance(settings, ApplicationSettings)
     assert isinstance(settings.plantuml, PlantUmlSettings)
+    assert isinstance(settings.activity, ActivityConfig)
     assert settings.project_root == tmp_path.resolve()
     assert settings.config_path == (tmp_path / "config" / "config.json").resolve()
     assert settings.deployment.data_directory == (
@@ -57,6 +64,7 @@ def test_loader_returns_typed_settings_and_preserves_config_file_values(
     assert settings.component.components_csv_path == (
         tmp_path / "data" / "component" / "components.csv"
     ).resolve()
+    assert settings.activity.data_directory == (tmp_path / "data" / "activity").resolve()
     # Resource availability is checked when used, not while composing settings.
     assert settings.plantuml.jar_path == (
         tmp_path / "resources" / "plantuml" / "custom.jar"
@@ -81,16 +89,19 @@ def test_loader_resolves_relative_config_path_from_project_root_and_ignores_cwd(
     assert settings.deployment.nodes_csv_path == (
         tmp_path / "data" / "deployment" / "nodes.csv"
     ).resolve()
+    assert settings.activity.data_directory == (tmp_path / "data" / "activity").resolve()
 
 
 def test_loader_preserves_absolute_feature_and_jar_paths(tmp_path: Path) -> None:
     absolute_deployment = tmp_path / "absolute-deployment"
     absolute_component = tmp_path / "absolute-component"
+    absolute_activity = tmp_path / "absolute-activity"
     absolute_jar = tmp_path / "external" / "plantuml.jar"
     _write_config(
         tmp_path,
         deployment_directory=absolute_deployment,
         component_directory=absolute_component,
+        activity_directory=absolute_activity,
         jar_file=absolute_jar,
     )
 
@@ -101,6 +112,7 @@ def test_loader_preserves_absolute_feature_and_jar_paths(tmp_path: Path) -> None
     assert settings.component.components_csv_path == (
         absolute_component / "components.csv"
     ).resolve()
+    assert settings.activity.data_directory == absolute_activity.resolve()
     assert settings.plantuml.jar_path == absolute_jar.resolve()
 
 
@@ -120,11 +132,20 @@ def test_loader_accepts_an_absolute_configuration_file_path(tmp_path: Path) -> N
 
 
 def test_standalone_settings_allow_missing_component_section(tmp_path: Path) -> None:
-    _write_config(tmp_path, component_directory=None)
+    _write_config(
+        tmp_path,
+        component_directory=None,
+        activity_directory=None,
+    )
 
-    settings = load_application_settings(project_root=tmp_path)
+    settings = load_application_settings(
+        project_root=tmp_path,
+        include_component=False,
+        include_activity=False,
+    )
 
     assert settings.component is None
+    assert settings.activity is None
     assert settings.deployment.nodes_csv_path == (
         tmp_path / "data" / "deployment" / "nodes.csv"
     ).resolve()
@@ -142,6 +163,11 @@ def test_standalone_settings_allow_missing_component_section(tmp_path: Path) -> 
             '{"deployment": {"data_directory": "x"}, '
             '"plantuml": {"jar_file": "x"}, "component": []}',
             "component.*object",
+        ),
+        (
+            '{"deployment": {"data_directory": "x"}, '
+            '"plantuml": {"jar_file": "x"}, "activity": []}',
+            "activity.*object",
         ),
     ],
 )
@@ -167,6 +193,10 @@ def test_loader_reports_missing_or_malformed_configuration(
         ("plantuml", "jar_file", 3),
         ("component", "data_directory", ""),
         ("component", "data_directory", False),
+        ("activity", "data_directory", ""),
+        ("activity", "data_directory", None),
+        ("activity", "data_directory", 42),
+        ("activity", "data_directory", "   "),
     ],
 )
 def test_loader_rejects_empty_or_incorrectly_typed_path_values(
@@ -190,6 +220,7 @@ def test_loader_rejects_empty_or_incorrectly_typed_path_values(
         ("deployment", "data_directory"),
         ("plantuml", "jar_file"),
         ("component", "data_directory"),
+        ("activity", "data_directory"),
     ),
 )
 def test_loader_rejects_missing_required_path_settings(
@@ -284,9 +315,16 @@ def test_unified_composition_parses_once_injects_typed_settings_and_shared_rende
     assert container.component.config.components_csv_path == (
         tmp_path / "data" / "component" / "components.csv"
     ).resolve()
+    assert container.activity.config.data_directory == (
+        tmp_path / "data" / "activity"
+    ).resolve()
     assert (
         container.deployment.generate_diagram_controller._use_case._renderer
         is container.component.generate_diagram_controller._use_case._renderer
+    )
+    assert (
+        container.deployment.generate_diagram_controller._use_case._renderer
+        is container.activity.activity_controller._generate_use_case._renderer
     )
 
 
@@ -294,6 +332,13 @@ def test_unified_composition_requires_component_settings(tmp_path: Path) -> None
     _write_config(tmp_path, component_directory=None)
 
     with pytest.raises(ApplicationConfigurationError, match="component.*unified"):
+        compose_app(project_root=tmp_path)
+
+
+def test_unified_composition_requires_activity_settings(tmp_path: Path) -> None:
+    _write_config(tmp_path, activity_directory=None)
+
+    with pytest.raises(ApplicationConfigurationError, match="activity.*unified"):
         compose_app(project_root=tmp_path)
 
 
@@ -337,3 +382,36 @@ def test_standalone_deployment_ignores_unrelated_invalid_component_section(
     assert captured["dependencies"].config.nodes_csv_path == (
         tmp_path / "data" / "deployment" / "nodes.csv"
     ).resolve()
+
+
+def test_standalone_deployment_ignores_unrelated_invalid_activity_section(
+    tmp_path: Path, monkeypatch
+) -> None:
+    config_path = _write_config(tmp_path)
+    raw = json.loads(config_path.read_text(encoding="utf-8"))
+    raw["activity"] = []
+    config_path.write_text(json.dumps(raw), encoding="utf-8")
+    captured = {}
+    monkeypatch.setattr(
+        "uml_diagrams.diagrams.deployment.main.run_app",
+        lambda **kwargs: captured.update(kwargs),
+    )
+
+    run_standalone_app(project_root=tmp_path)
+
+    assert captured["dependencies"].config.nodes_csv_path == (
+        tmp_path / "data" / "deployment" / "nodes.csv"
+    ).resolve()
+
+
+def test_activity_configuration_does_not_require_directory_or_csv_availability(
+    tmp_path: Path,
+) -> None:
+    missing_directory = tmp_path / "not-created" / "activity"
+    _write_config(tmp_path, activity_directory=missing_directory)
+
+    settings = load_application_settings(project_root=tmp_path)
+
+    assert settings.activity is not None
+    assert settings.activity.data_directory == missing_directory.resolve()
+    assert not missing_directory.exists()

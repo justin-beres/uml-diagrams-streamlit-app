@@ -5,6 +5,9 @@
   "component": {
     "data_directory": "data/component"
   },
+  "activity": {
+    "data_directory": "data/activity"
+  },
   "plantuml": {
     "jar_file": "resources/plantuml/plantuml-mit-1.2026.10.jar"
   }

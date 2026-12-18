@@ -24,6 +24,7 @@ class IsolatedApplicationData:
     root: Path
     deployment_directory: Path
     component_directory: Path
+    activity_directory: Path
     settings: ApplicationSettings
 
 
@@ -53,9 +54,11 @@ def isolated_application_data(
     """Copy test datasets to a per-test app root and redirect Streamlit composition."""
     deployment_directory = tmp_path / "data" / "deployment"
     component_directory = tmp_path / "data" / "component"
+    activity_directory = tmp_path / "data" / "activity"
     deployment_directory.parent.mkdir(parents=True)
     shutil.copytree(FIXTURES_ROOT / "deployment", deployment_directory)
     shutil.copytree(FIXTURES_ROOT / "component", component_directory)
+    shutil.copytree(FIXTURES_ROOT / "activity", activity_directory)
     (deployment_directory / "results").mkdir()
 
     config_path = tmp_path / "config" / "config.json"
@@ -65,6 +68,7 @@ def isolated_application_data(
             {
                 "deployment": {"data_directory": str(deployment_directory)},
                 "component": {"data_directory": str(component_directory)},
+                "activity": {"data_directory": str(activity_directory)},
                 "plantuml": {
                     "jar_file": str(
                         REPOSITORY_ROOT
@@ -87,6 +91,7 @@ def isolated_application_data(
             project_root=tmp_path,
             config_path=config_path,
             include_component=kwargs.get("include_component", True),
+            include_activity=kwargs.get("include_activity", True),
         )
 
     compose_app_module = importlib.import_module(
@@ -111,5 +116,6 @@ def isolated_application_data(
         root=tmp_path,
         deployment_directory=deployment_directory,
         component_directory=component_directory,
+        activity_directory=activity_directory,
         settings=settings,
     )

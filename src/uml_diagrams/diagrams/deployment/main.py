@@ -26,6 +26,7 @@ def run_standalone_app(*, project_root: Path) -> None:
     settings = load_application_settings(
         project_root=project_root,
         include_component=False,
+        include_activity=False,
     )
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=settings.plantuml.jar_path,
