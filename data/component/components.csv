@@ -1,6 +1,6 @@
-type,id,name,domain
-component,MobileApp,Mobile App,Client Applications
-component,WebApp,Web App,Client Applications
-component,WebServer,Web Server,API / Web Layer
-component,AppServer,Application Server,Application Layer
-component,RDB,Remote Database,Persistence Layer
+id,name,package_name
+MobileApp,Mobile App,Client Applications
+WebApp,Web App,Client Applications
+WebServer,Web Server,API / Web Layer
+AppServer,Application Server,Application Layer
+RDB,Remote Database,Persistence Layer

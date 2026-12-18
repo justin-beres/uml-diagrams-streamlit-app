@@ -41,6 +41,30 @@ with a message when its source tables change; an unchanged preview remains when
 you navigate away and return. Unsaved drafts are session data and do not survive
 a server restart.
 
+## Component diagram core
+
+The component application core can load, validate, save, generate PlantUML, and
+render PNG output independently of Streamlit. Its source tables are
+`components.csv`, `interfaces.csv`, `component_interfaces.csv`,
+`assembly_connectors.csv`, and `component_dependencies.csv` under
+`data/component/`. CSV saves are explicit and operate on one selected table.
+
+The current component model treats `package_name` as diagram/package grouping,
+not component containment. Assembly connectors represent simplified explicit
+interface-level wiring: they select one required assignment and one compatible
+provided assignment. This does not model full UML composite structure, ports,
+delegation connectors, component parts, or interface signatures. PlantUML draws
+separate assignment endpoints so a selected provider remains clear even when
+several components provide the same interface.
+
+The migrated example has five components, three interface definitions, seven
+distinct component-interface assignments, four explicit connections, and an
+empty component dependency table. The original repeated WebServer/IHttpApi
+provided row was confirmed as an exact duplicate and removed during migration.
+The previous component CLI, direct CSV readers, one-off PlantUML generator and
+writer, minimal PNG renderer, and copied financial parsing utility were
+replaced by the component application, CSV adapters, and configured renderer.
+
 ## Run the standalone deployment application
 
 ```powershell
