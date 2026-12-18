@@ -1,0 +1,43 @@
+@startuml
+title Local Runtime Deployment
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam nodeBorderColor #46627F
+skinparam artifactBorderColor #46627F
+skinparam ArrowColor #46627F
+
+node "User workstation" as Workstation {
+  node "Web browser" as Browser {
+    artifact "Downloaded activity/deployment/component\nPNG and PlantUML files" as Downloads
+  }
+  node "Python execution environment" as PyEnv {
+    artifact "Application source package" as Source
+    node "Streamlit application process" as Streamlit
+    artifact "config/config.json" as Config
+  }
+  database "Configured CSV data directories" as Data
+  node "Java execution environment" as JavaEnv {
+    artifact "Configured PlantUML JAR" as Jar
+  }
+  folder "Temporary rendering directory" as Temp
+}
+
+Browser -- Streamlit : browser UI communication
+Streamlit ..> Source : executes
+Streamlit --> Config : loads
+Streamlit <--> Data : reads / selected-table writes
+Streamlit --> JavaEnv : launches local subprocess
+JavaEnv --> Jar : executes
+JavaEnv <--> Temp : source and rendered PNG
+Streamlit --> Browser : preview / download bytes
+Browser --> Downloads : browser-managed save
+
+note bottom
+This is the evidenced local arrangement. It does not describe
+an established hosted or production deployment. No port or
+remote service is asserted by this diagram.
+end note
+@enduml

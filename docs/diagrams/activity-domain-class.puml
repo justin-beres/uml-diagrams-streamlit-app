@@ -1,0 +1,79 @@
+@startuml
+title Activity Domain Model
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam classAttributeIconSize 0
+skinparam classAttributeFontSize 11
+skinparam classBorderColor #46627F
+skinparam ArrowColor #46627F
+
+class Activity {
+  +id: str
+  +name: str
+  +description: str | None
+}
+class ActivityDiagram {
+  +activity: Activity
+  +nodes: tuple[ActivityNode, ...]
+  +edges: tuple[ControlFlow, ...]
+  +partitions: tuple[ActivityPartition, ...]
+  +control_pairs: tuple[ControlNodePair, ...]
+}
+class ActivityNode {
+  +id: str
+  +kind: ActivityNodeKind
+  +label: str | None
+  +partition_id: str | None
+}
+class ControlFlow {
+  +id: str
+  +source_node_id: str
+  +target_node_id: str
+  +branch_order: int
+  +guard: str | None
+}
+class ActivityPartition {
+  +id: str
+  +name: str
+  +display_order: int
+}
+class ControlNodePair {
+  +id: str
+  +kind: ControlStructureKind
+  +opening_node_id: str
+  +closing_node_id: str
+}
+enum ActivityNodeKind {
+  INITIAL
+  ACTION
+  DECISION
+  MERGE
+  FORK
+  JOIN
+  ACTIVITY_FINAL
+}
+enum ControlStructureKind {
+  DECISION_MERGE
+  FORK_JOIN
+}
+
+ActivityDiagram *-- "1" Activity : aggregate root
+ActivityDiagram *-- "0..*" ActivityNode : nodes
+ActivityDiagram *-- "0..*" ControlFlow : edges
+ActivityDiagram *-- "0..*" ActivityPartition : partitions
+ActivityDiagram *-- "0..*" ControlNodePair : control_pairs
+ActivityNode --> ActivityNodeKind : kind
+ControlNodePair --> ControlStructureKind : kind
+
+note right of ControlFlow
+Endpoints are node IDs, not object references.
+end note
+note right of ControlNodePair
+Opening and closing references are node IDs.
+end note
+note bottom of ActivityNode
+partition_id is optional and stores a partition ID.
+end note
+@enduml

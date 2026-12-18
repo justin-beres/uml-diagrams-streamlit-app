@@ -1,0 +1,59 @@
+@startuml
+title Activity Selected-Table Save
+autonumber
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam sequenceMessageAlign center
+skinparam ArrowColor #46627F
+
+actor User
+participant "Activity page + mapper" as Page
+participant "ActivityController" as Controller
+participant "SaveActivityTableUseCase" as UseCase
+participant "persistence-integrity validation" as Validation
+participant "ActivityWriterPort" as WriterPort
+participant "CsvActivityWriter + write_csv_atomically" as Writer
+database "Selected CSV file" as Csv
+
+User -> Page : Save Changes for selected table
+Page -> Page : collect all current editor values
+Page -> Page : activity_table_mapper maps draft and persisted snapshot
+Page -> Controller : save_table(request)
+Controller -> UseCase : execute(request)
+UseCase -> Validation : validate complete draft
+alt Draft invalid
+  Validation --> UseCase : validation issues
+  UseCase --> Page : InvalidActivityDraftError
+  Page --> User : feedback; retain drafts and persisted snapshot
+else Draft valid
+  UseCase -> UseCase : replace selected table in persisted snapshot
+  UseCase -> Validation : validate candidate persisted model
+  alt Candidate invalid
+    Validation --> UseCase : reference/integrity issues
+    UseCase --> Page : InvalidPersistedActivityModelError
+    Page --> User : save-order feedback; no writer call
+  else Candidate valid
+    UseCase -> WriterPort : save_table(selected, complete draft)
+    WriterPort -> Writer : serialize selected table
+    Writer -> Csv : replace selected file atomically
+    alt Write fails
+      Csv --> Writer : I/O failure
+      Writer --> UseCase : ActivityWriteError
+      UseCase --> Page : write failure
+      Page --> User : feedback; keep drafts and old snapshot
+    else Write succeeds
+      Csv --> Writer : success
+      Writer --> UseCase : success
+      UseCase --> Page : updated persisted snapshot
+      Page -> Page : advance persisted snapshot only
+      Page --> User : selected table saved; other drafts retained
+    end
+  end
+end
+note over Writer
+CsvActivityWriter uses shared write_csv_atomically; only the selected file is replaced.
+Separate table saves are not a multi-file transaction.
+end note
+@enduml

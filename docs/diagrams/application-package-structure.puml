@@ -1,0 +1,65 @@
+@startuml
+title Python Package Structure and Principal Dependencies
+top to bottom direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam packageBorderColor #46627F
+skinparam ArrowColor #46627F
+
+package "diagrams" as Diagrams {
+  package "deployment" as Deployment {
+    package "application" as DeploymentApp
+    package "infrastructure.persistence" as DeploymentPersistence
+    package "interface_adapters" as DeploymentAdapters
+    package "gui.streamlit" as DeploymentGUI
+    package "composition_root" as DeploymentComposition
+  }
+  package "component" as Component {
+    package "domain" as ComponentDomain
+    package "application" as ComponentApp
+    package "infrastructure.persistence" as ComponentPersistence
+    package "interface_adapters" as ComponentAdapters
+    package "gui.streamlit" as ComponentGUI
+  }
+  package "activity" as Activity {
+    package "domain" as ActivityDomain
+    package "application" as ActivityApp
+    package "infrastructure" as ActivityInfrastructure
+    package "interface_adapters" as ActivityAdapters
+    package "gui.streamlit" as ActivityGUI
+  }
+}
+
+package "application" as Application {
+  package "ports" as Ports
+}
+package "infrastructure" as Infrastructure {
+  package "config" as Config
+  package "persistence" as Persistence
+  package "rendering" as Rendering
+}
+package "composition_root" as Composition
+package "gui.streamlit" as GUI {
+  package "routing / pages" as Routing
+  package "shared" as SharedGUI
+}
+
+ActivityApp ..> ActivityDomain : uses domain
+ActivityInfrastructure ..> ActivityApp : implements ports
+ActivityGUI ..> ActivityAdapters : delegates through controller
+ComponentApp ..> ComponentDomain : uses domain
+Rendering ..> Ports : implements PlantUmlRendererPort
+Composition ..> Config : loads settings
+Composition ..> Rendering : constructs shared renderer
+note right of Deployment
+  Deployment retains its earlier DTO-centered organization;
+  it has no separate domain package.
+end note
+note bottom
+Packages are shown at a useful feature/layer level, not as an exhaustive
+file tree. The composition root assembles concrete features. Application
+dependencies point toward domain contracts; infrastructure implements ports.
+end note
+@enduml

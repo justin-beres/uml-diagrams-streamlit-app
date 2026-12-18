@@ -1,0 +1,70 @@
+@startuml
+title Unified Application Startup and Composition
+autonumber
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam sequenceMessageAlign center
+skinparam ArrowColor #46627F
+
+participant "src/main/main.py" as Entry
+participant "compose_app" as Compose
+participant "load_application_settings" as Settings
+participant "PlantUmlPngRenderer" as Renderer
+participant "compose_deployment" as Deployment
+participant "compose_component" as Component
+participant "compose_activity" as Activity
+participant "ApplicationContainer" as Container
+participant "StreamlitApp" as App
+participant "run_router" as Router
+participant "Deployment page" as DeploymentPage
+participant "LoadTablesController" as DeploymentController
+participant "LoadRelationshipTablesUseCase" as DeploymentLoadUseCase
+participant "DeploymentCsvReader" as DeploymentReader
+database "Configured Deployment CSVs" as Csv
+actor User
+
+Entry -> Compose : compose_app(project_root)
+Compose -> Settings : load central configuration
+Settings --> Compose : typed settings
+Compose -> Renderer : construct shared renderer with JAR path
+Compose -> Deployment : compose_deployment(config, renderer)
+Deployment --> Compose : DeploymentDependencies
+Compose -> Component : compose_component(config, renderer)
+Component --> Compose : ComponentDependencies
+Compose -> Activity : compose_activity(config, renderer)
+Activity --> Compose : ActivityDependencies
+Compose -> Compose : prepare page_renderers bindings
+create App
+Compose -> App : StreamlitApp(title, favicon, default page, bindings)
+create Container
+Compose -> Container : ApplicationContainer(app, feature dependencies)
+Container --> Compose : completed container
+Compose --> Entry : return completed container
+Entry -> App : container.streamlit_app.run()
+App -> App : set_page_config(title, icon, wide layout)
+App -> Router : run_router(page renderers, default page ID)
+Router -> Router : construct and register st.Page entries
+Router -> Router : st.navigation selects default Deployment page
+Router -> DeploymentPage : selected_page.run()
+DeploymentPage -> DeploymentController : run_load_tables_use_case()
+DeploymentController -> DeploymentLoadUseCase : execute()
+DeploymentLoadUseCase -> DeploymentReader : load()
+DeploymentReader -> Csv : read configured tables
+Csv --> DeploymentReader : table rows
+DeploymentReader --> DeploymentLoadUseCase : mapped tables
+DeploymentLoadUseCase --> DeploymentController : LoadRelationshipTablesResult
+DeploymentController --> DeploymentPage : DeploymentData
+DeploymentPage --> User : render selected page
+
+note over Compose,Container
+Composition constructs dependencies only. It does not load feature CSV
+rows, generate source, or invoke Java rendering. Page renderers are bound
+before StreamlitApp construction; ApplicationContainer is constructed after
+the app and returned to main(). Page initialization, including the default
+Deployment table load, occurs only when Streamlit runs that page. This sequence
+may be repeated by Streamlit script reruns; no once-per-server guarantee is
+asserted.
+end note
+@enduml

@@ -1,0 +1,29 @@
+@startuml
+title Activity Diagram Preview Lifecycle
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam stateBorderColor #46627F
+skinparam ArrowColor #46627F
+
+[*] --> NoPreview : first Activity visit
+NoPreview --> ValidPreview : explicit generation succeeds\n(store source, PNG, input snapshot)
+ValidPreview --> Stale : editor input changes\n(clear preview; mark stale)
+ValidPreview --> ValidPreview : rerun / navigation / save\n(inputs unchanged)
+Stale --> Stale : revert / rerun / navigation / failed generation
+Stale --> ValidPreview : explicit generation succeeds\n(store new result and snapshot)
+
+note bottom of ValidPreview
+PNG preview and downloads require the stored input snapshot to match.
+If generation fails while this preview still matches, it may remain.
+end note
+note bottom of Stale
+Preview bytes and downloads are unavailable. Reverting inputs does not
+restore the prior result; explicit successful generation is required.
+end note
+note bottom of NoPreview
+Initial state or failed generation without a retained matching preview.
+end note
+@enduml

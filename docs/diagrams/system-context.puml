@@ -1,0 +1,37 @@
+@startuml
+title Software Architecture Diagram Studio — System Context
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam rectangleBorderColor #46627F
+skinparam packageBorderColor #46627F
+skinparam ArrowColor #46627F
+
+actor "Application user" as User
+rectangle "User workstation" {
+  rectangle "Web browser" as Browser
+  rectangle "Software Architecture\nDiagram Studio\n(Python + Streamlit)" as App #EAF2F8
+  folder "Configured CSV datasets\n(local filesystem)" as Csv #F5F7FA
+  node "Java runtime" as Java #F5F7FA
+  artifact "Configured PlantUML JAR" as Jar #F5F7FA
+  folder "Temporary render files" as Temp #F5F7FA
+  folder "Browser-managed downloads" as Downloads #F5F7FA
+}
+
+User --> Browser : edits tables; requests generation
+Browser <--> App : page interaction
+App <--> Csv : reads and saves configured tables
+App --> Java : starts local renderer process
+Java --> Jar : executes
+Java <--> Temp : temporary source and PNG
+App --> Browser : preview and download payloads
+Browser --> Downloads : saves PNG and PlantUML source
+
+note bottom of App
+No GitHub synchronization, remote database,
+authentication service, or remote renderer
+is implemented by this application.
+end note
+@enduml

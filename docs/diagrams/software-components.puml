@@ -1,0 +1,86 @@
+@startuml
+title Software Architecture Diagram Studio — Software Components
+left to right direction
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam componentStyle rectangle
+skinparam packageBorderColor #46627F
+skinparam componentBorderColor #46627F
+skinparam ArrowColor #46627F
+
+package "Unified presentation" #F4F7FA {
+  [Streamlit shell and router] as Shell
+  [Deployment page] as DPage
+  [Component page] as CPage
+  [Activity page] as APage
+  [Sequence / Utility Tree placeholders] as Placeholders
+  Shell --> DPage
+  Shell --> CPage
+  Shell --> APage
+  Shell --> Placeholders
+}
+
+package "Central composition" #EAF2F8 {
+  [Application settings] as Settings
+  [ApplicationContainer] as Container
+  [compose_app] as Compose
+  Settings --> Compose
+  Compose --> Container
+}
+
+package "Feature workflows" {
+  package "Deployment (earlier DTO-centered organization)" {
+    [Deployment dependencies and use cases] as DApp
+    [Deployment CSV adapters] as DAdapter
+  }
+  package "Component (domain and application layers)" {
+    [Component controller / use cases] as CApp
+    [Component domain] as CDomain
+    [Component CSV adapters] as CAdapter
+    CApp --> CDomain
+  }
+  package "Activity (explicit layered feature)" {
+    [ActivityController] as AController
+    [Activity use cases] as AApp
+    [Activity domain] as ADomain
+    [Activity CSV adapters] as AAdapter
+    AController --> AApp
+    AApp --> ADomain
+  }
+}
+
+package "Shared technical infrastructure" #F5F7FA {
+  interface "PlantUmlRendererPort" as RendererPort
+  [PlantUmlPngRenderer\n(Java + configured JAR)] as Renderer
+  [Shared CSV utilities\n(atomic single-file replace)] as CsvUtils
+  [Shared Streamlit helpers] as GuiUtils
+  Renderer -up-|> RendererPort
+}
+
+DPage --> DApp
+CPage --> CApp
+APage --> AController
+DAdapter --> CsvUtils
+CAdapter --> CsvUtils
+AAdapter --> CsvUtils
+DApp --> RendererPort
+CApp --> RendererPort
+AApp --> RendererPort
+Renderer --> RendererPort
+APage --> GuiUtils
+CPage --> GuiUtils
+DPage --> GuiUtils
+Compose ..> DApp : constructs
+Compose ..> CApp : constructs
+Compose ..> AApp : constructs
+Compose ..> Renderer : injects shared instance
+
+note bottom of ADomain
+Activity has explicit immutable entities,
+validation profiles and structured flow analysis.
+Feature boxes simplify internal package detail;
+they do not imply a universal feature API.
+end note
+@enduml
