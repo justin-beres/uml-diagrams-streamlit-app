@@ -78,10 +78,29 @@ class LoadRelationshipTablesResult:
 
 
 @dataclass(frozen=True)
+class SaveRelationshipTablesRequest:
+    table_name: str
+    deployment_data: DeploymentData
+    persisted_deployment_data: DeploymentData
+
+
+@dataclass(frozen=True)
+class SaveRelationshipTablesResult:
+    table_name: str
+    persisted_deployment_data: DeploymentData
+
+
+@dataclass(frozen=True)
 class DeploymentDiagramRequest:
     deployment_data: DeploymentData
 
 
 @dataclass(frozen=True)
 class DeploymentDiagramResult:
+    plan_uml_script: str
+    png_bytes: bytes
+
+
+@dataclass(frozen=True)
+class DeploymentPumlScriptResult:
     plan_uml_script: str

@@ -19,8 +19,8 @@ from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files imp
 from uml_diagrams.diagrams.deployment.infrastructure.services.write_csv_files import (
     DeploymentCsvWriter,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.visualization.puml_png_renderer import (
-    PumlPngRenderer,
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
+    PlantUmlPngRenderer,
 )
 from uml_diagrams.gui.streamlit.pages import (
     activity_page,
@@ -48,7 +48,7 @@ def test_composition_returns_typed_container_without_executing_use_cases(
         "generate",
         staticmethod(unexpected_execution),
     )
-    monkeypatch.setattr(PumlPngRenderer, "render", unexpected_execution)
+    monkeypatch.setattr(PlantUmlPngRenderer, "render", unexpected_execution)
 
     container = compose_app(project_root=REPOSITORY_ROOT)
 
@@ -58,8 +58,12 @@ def test_composition_returns_typed_container_without_executing_use_cases(
     )
     assert container.deployment.load_tables_controller is not None
     assert container.deployment.save_tables_controller is not None
-    assert container.deployment.generate_script_controller is not None
-    assert container.deployment.diagram_image_controller is not None
+    assert container.deployment.generate_diagram_controller is not None
+    assert (
+        container.deployment.generate_diagram_controller._use_case._renderer
+        is container.component.generate_diagram_controller._use_case._renderer
+    )
+    assert container.deployment.generate_diagram_controller is not None
 
 
 def test_streamlit_app_configures_metadata_and_routes_pages(monkeypatch) -> None:
@@ -155,7 +159,9 @@ def test_each_placeholder_page_renders_in_streamlit(
     assert message in app.info[0].value
 
 
-def test_unified_entry_point_runs_integrated_deployment_page() -> None:
+def test_unified_entry_point_runs_integrated_deployment_page(
+    isolated_application_data,
+) -> None:
     app = AppTest.from_file(
         str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
         default_timeout=20,

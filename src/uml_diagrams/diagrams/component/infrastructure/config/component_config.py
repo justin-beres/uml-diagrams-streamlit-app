@@ -10,6 +10,4 @@ class ComponentConfig:
     component_interfaces_csv_path: Path
     assembly_connectors_csv_path: Path
     component_dependencies_csv_path: Path
-    results_directory: Path
-    plantuml_jar_path: Path
 

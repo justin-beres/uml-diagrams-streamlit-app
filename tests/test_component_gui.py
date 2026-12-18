@@ -19,14 +19,18 @@ from uml_diagrams.diagrams.component.gui.streamlit.render_component_page import 
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_component_tables import (
     ComponentCsvWriter,
 )
-from uml_diagrams.diagrams.component.infrastructure.visualization.puml_png_renderer import (
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
 )
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 UNIFIED_ENTRY = REPOSITORY_ROOT / "src" / "main" / "main.py"
-COMPONENT_CSVS = tuple(sorted((REPOSITORY_ROOT / "data" / "component").glob("*.csv")))
+
+
+@pytest.fixture(autouse=True)
+def _use_isolated_application_data(isolated_application_data, request) -> None:
+    request.module.APP_TEST_DATA = isolated_application_data
 
 
 def _app() -> AppTest:
@@ -45,7 +49,10 @@ def _button(app: AppTest, key: str):
 
 
 def _csv_hashes() -> dict[str, bytes]:
-    return {path.name: sha256(path.read_bytes()).digest() for path in COMPONENT_CSVS}
+    return {
+        path.name: sha256(path.read_bytes()).digest()
+        for path in APP_TEST_DATA.component_directory.glob("*.csv")
+    }
 
 
 def _png_bytes() -> bytes:
@@ -192,7 +199,7 @@ def test_persisted_integrity_requires_referenced_component_to_be_saved_first(
     _button(app, "component:component_interfaces:save").click().run()
     assert not app.exception
     assert saved == []
-    assert any("Save referenced rows first" in item.value for item in app.error)
+    assert any("Save referenced records first" in item.value for item in app.error)
 
     _button(app, "component:components:save").click().run()
     assert not app.exception
@@ -229,12 +236,43 @@ def test_invalid_draft_blocks_save_and_generation_without_losing_edits(
     assert not calls
     assert app.error
     assert app.session_state[DRAFTS_KEY]["components"].iloc[0]["id"] == ""
+    assert any("edited component diagram contains invalid data" in item.value for item in app.error)
+    assert not any("persisted component diagram invalid" in item.value for item in app.error)
 
     _button(app, "component:show-diagram").click().run()
     assert not app.exception
     assert not calls
     assert app.error
     assert app.session_state[DRAFTS_KEY]["components"].iloc[0]["id"] == ""
+
+
+def test_writer_failure_reports_persistence_error_and_retains_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed_write(self, table_name, data):
+        raise OSError("simulated disk error")
+
+    monkeypatch.setattr(ComponentCsvWriter, "save_table", failed_write)
+    app = _app()
+    persisted_before = app.session_state[PERSISTED_KEY]
+    app.session_state["component:components:editor"] = {
+        "edited_rows": {0: {"name": "Retained after write failure"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    draft_before_save = app.session_state[DRAFTS_KEY]["components"].copy(deep=True)
+
+    _button(app, "component:components:save").click().run()
+
+    assert not app.exception
+    assert any("could not be saved" in item.value for item in app.error)
+    assert any("Your edits have been retained" in item.value for item in app.error)
+    assert "simulated disk error" in app.error[0].value
+    assert app.session_state[PERSISTED_KEY] is persisted_before
+    pd.testing.assert_frame_equal(
+        app.session_state[DRAFTS_KEY]["components"], draft_before_save
+    )
 
 
 def test_generation_uses_unsaved_drafts_and_never_writes_csv(
@@ -279,12 +317,19 @@ def test_generation_uses_unsaved_drafts_and_never_writes_csv(
     )
     assert app.get("image")
     download_elements = app.get("download_button")
-    assert len(download_elements) == 1
-    assert download_elements[0].key == "component:download-diagram"
-    assert len(download_calls) == 1
+    assert {element.label for element in download_elements} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
+    assert [call["file_name"] for call in download_calls] == [
+        "component-diagram.png",
+        "component-diagram.puml",
+    ]
+    assert [call["mime"] for call in download_calls] == ["image/png", "text/plain"]
     assert download_calls[0]["data"] == app.session_state[PREVIEW_KEY]["png"]
-    assert download_calls[0]["file_name"] == "component-diagram.png"
-    assert download_calls[0]["mime"] == "image/png"
+    assert download_calls[1]["data"] == app.session_state[PREVIEW_KEY][
+        "plantuml_source"
+    ].encode("utf-8")
     assert _csv_hashes() == hashes_before
 
 
@@ -349,7 +394,10 @@ def test_component_drafts_and_unchanged_preview_survive_navigation() -> None:
     )
     assert app.session_state[PREVIEW_KEY]["plantuml_source"] == "verified source"
     assert app.get("image")
-    assert app.get("download_button")
+    assert {button.label for button in app.get("download_button")} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
 
 
 def test_navigation_does_not_save_or_generate_and_states_remain_independent(

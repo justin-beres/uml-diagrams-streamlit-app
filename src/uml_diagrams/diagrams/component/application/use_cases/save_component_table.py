@@ -8,6 +8,7 @@ from uml_diagrams.diagrams.component.application.ports import (
     ComponentTablesWriterPort,
 )
 from uml_diagrams.diagrams.component.application.validation import (
+    ComponentDataValidationError,
     validate_component_diagram_data,
 )
 
@@ -21,6 +22,10 @@ COMPONENT_TABLE_NAMES = frozenset(
         "component_dependencies",
     }
 )
+
+
+class InvalidPersistedComponentModelError(ComponentDataValidationError):
+    """Raised when saving one table would invalidate persisted component data."""
 
 
 class SaveComponentTableUseCase:
@@ -43,7 +48,10 @@ class SaveComponentTableUseCase:
             request.persisted_component_diagram_data,
             **{field: getattr(request.component_diagram_data, field)},
         )
-        validate_component_diagram_data(candidate_persisted_data)
+        try:
+            validate_component_diagram_data(candidate_persisted_data)
+        except ComponentDataValidationError as exc:
+            raise InvalidPersistedComponentModelError(str(exc)) from exc
         self._writer.save_table(
             request.table_name,
             request.component_diagram_data,

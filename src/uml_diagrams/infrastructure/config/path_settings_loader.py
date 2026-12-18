@@ -1,6 +1,3 @@
-# src/deployment/infrastructure/config/path_settings_loader.py
-
-
 from pathlib import Path
 
 
@@ -8,10 +5,16 @@ class SettingsError(RuntimeError):
     pass
 
 
-def resolve_config_path(project_root: Path) -> Path:
-    config_path = (project_root / "config" / "config.json").resolve()
+def resolve_config_path(
+    project_root: Path,
+    config_path: Path | None = None,
+) -> Path:
+    candidate = config_path or Path("config") / "config.json"
+    if not candidate.is_absolute():
+        candidate = project_root / candidate
+    resolved = candidate.resolve()
 
-    if not config_path.exists() or not config_path.is_file():
-        raise SettingsError(f"App config JSON not found: {config_path}")
+    if not resolved.exists() or not resolved.is_file():
+        raise SettingsError(f"App config JSON not found: {resolved}")
 
-    return config_path
+    return resolved

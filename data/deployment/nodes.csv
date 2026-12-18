@@ -5,3 +5,4 @@ streamlit_host,Streamlit Community Cloud,node,
 streamlit_runtime,Streamlit Runtime,executionEnvironment,streamlit_host
 github_host,GitHub Host,node,
 firebase_auth_host,Firebase Authentication Service,node,
+google_sheets_host,Google Sheets API,node,

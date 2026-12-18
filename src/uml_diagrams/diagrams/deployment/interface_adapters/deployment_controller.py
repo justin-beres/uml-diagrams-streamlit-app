@@ -1,18 +1,13 @@
 # src/deployment/interface_adapters/deployment_controller.py
 
-"""
-from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
-    DeploymentDiagramRequest,
-    DeploymentDiagramResult,
-)
-from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
-    GenerateDeploymentDiagramUseCase
-)
-"""
-
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
     DeploymentData,
+    DeploymentDiagramRequest,
+    DeploymentDiagramResult,
     LoadRelationshipTablesResult,
+    DeploymentPumlScriptResult,
+    SaveRelationshipTablesRequest,
+    SaveRelationshipTablesResult,
 )
 from uml_diagrams.diagrams.deployment.application.tables.load_tables_use_case import (
     LoadRelationshipTablesUseCase,
@@ -23,10 +18,8 @@ from uml_diagrams.diagrams.deployment.application.tables.save_relationship_table
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
     GenerateDeploymentPumlScriptUseCase
 )
-
-from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
-    DeploymentDiagramRequest,
-    DeploymentDiagramResult,
+from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram import (
+    GenerateDeploymentDiagramUseCase,
 )
 
 
@@ -50,10 +43,9 @@ class SaveTablesController:
 
     def run_save_tables_use_case(
             self,
-            table_name: str,
-            data: DeploymentData,
-    ) -> None:
-        self._use_case.execute(table_name=table_name, data=data)
+            request: SaveRelationshipTablesRequest,
+    ) -> SaveRelationshipTablesResult:
+        return self._use_case.execute(request)
 
 
 class GenerateScriptController:
@@ -67,7 +59,15 @@ class GenerateScriptController:
             self,
             request: DeploymentDiagramRequest,
     ):
-        result: DeploymentDiagramResult = self._use_case.execute(
+        result: DeploymentPumlScriptResult = self._use_case.execute(
             request=request
         )
-        return result  # result.plan_uml_script
+        return result
+
+
+class GenerateDeploymentDiagramController:
+    def __init__(self, use_case: GenerateDeploymentDiagramUseCase) -> None:
+        self._use_case = use_case
+
+    def generate(self, request: DeploymentDiagramRequest) -> DeploymentDiagramResult:
+        return self._use_case.execute(request)

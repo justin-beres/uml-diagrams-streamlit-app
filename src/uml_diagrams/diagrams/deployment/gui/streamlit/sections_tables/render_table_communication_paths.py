@@ -7,12 +7,12 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.sections_tables.utils_table_
     normalize_column_headers,
     render_streamlit_table,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diagram_schema import CommunicationPathsRawColumns
+from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import CommunicationPathsTableColumns
 
 
 def _build_dataframe_comm_paths(
         data: tuple[CommunicationPath, ...],
-        columns: type[CommunicationPathsRawColumns],
+        columns: type[CommunicationPathsTableColumns],
 ) -> pd.DataFrame:
     headers = columns.ORDER
 
@@ -33,7 +33,7 @@ def _build_dataframe_comm_paths(
 
 def render_table_comm_paths(
         data: tuple[CommunicationPath, ...] | pd.DataFrame,
-        columns: type[CommunicationPathsRawColumns],
+        columns: type[CommunicationPathsTableColumns],
         title: str,
 ) -> pd.DataFrame:
     df = (

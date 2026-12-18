@@ -5,7 +5,7 @@ from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_
 )
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
     DeploymentDiagramRequest,
-    DeploymentDiagramResult,
+    DeploymentPumlScriptResult,
 )
 
 
@@ -19,11 +19,10 @@ class GenerateDeploymentPumlScriptUseCase:
     def execute(
             self,
             request: DeploymentDiagramRequest,
-    ) -> DeploymentDiagramResult:
+    ) -> DeploymentPumlScriptResult:
         puml_text: str = self._generate_deployment_uml.generate(
             data=request.deployment_data,
         )
-
-        return DeploymentDiagramResult(
-            plan_uml_script=puml_text
+        return DeploymentPumlScriptResult(
+            plan_uml_script=puml_text,
         )

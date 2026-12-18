@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import csv
-
 from uml_diagrams.diagrams.deployment.application.tables.deployment_relationship_table_ports import (
     RelationshipTablesCsvReaderPort,
 )
@@ -21,6 +19,12 @@ from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import
 )
 from uml_diagrams.diagrams.deployment.application.deployment_data_validation import (
     validate_deployment_data,
+)
+from uml_diagrams.infrastructure.persistence.csv_files import (
+    CsvBlankRowPolicy,
+    CsvHeaderPolicy,
+    CsvRowWidthPolicy,
+    read_csv_rows,
 )
 
 
@@ -167,15 +171,16 @@ def _rows(
         path: Path,
         columns: set[str],
 ) -> list[dict[str, str | None]]:
-    if not path.is_file():
-        raise FileNotFoundError(path)
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        if reader.fieldnames is None or columns - set(reader.fieldnames):
-            raise ValueError(
-                f"Missing CSV columns in {path}: "
-                f"{sorted(columns - set(reader.fieldnames or []))}")
-        return list(reader)
+    return [
+        record.values
+        for record in read_csv_rows(
+            path,
+            tuple(columns),
+            header_policy=CsvHeaderPolicy.REQUIRED_COLUMNS,
+            row_width_policy=CsvRowWidthPolicy.ALLOW,
+            blank_row_policy=CsvBlankRowPolicy.KEEP,
+        )
+    ]
 
 
 def _value(

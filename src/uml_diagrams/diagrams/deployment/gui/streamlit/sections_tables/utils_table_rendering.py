@@ -3,6 +3,8 @@
 import pandas as pd
 import streamlit as st
 
+from uml_diagrams.gui.streamlit.shared import render_data_editor
+
 
 def normalize_column_headers(
         headers: tuple[str, ...],
@@ -24,12 +26,9 @@ def render_streamlit_table(
 
     st.markdown(f"#### {title}")
 
-    edited_df = st.data_editor(
+    edited_df = render_data_editor(
         df,
         key=f"deployment:{label}:editor",
-        num_rows="dynamic",
-        width="stretch",
-        hide_index=True,
     )
 
     return edited_df

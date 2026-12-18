@@ -14,7 +14,7 @@ from uml_diagrams.diagrams.component.domain.entities import (
     Interface,
     InterfaceDirection,
 )
-from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
+from uml_diagrams.diagrams.component.gui.streamlit.table_definitions import (
     COMPONENT_TABLE_COLUMNS,
 )
 
@@ -126,19 +126,6 @@ def component_data_from_tables(
             )
             for row in _records(tables, "component_dependencies")
         ),
-    )
-
-
-def copy_tables(tables: Mapping[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    return {name: frame.copy(deep=True) for name, frame in tables.items()}
-
-
-def tables_equal(
-    left: Mapping[str, pd.DataFrame],
-    right: Mapping[str, pd.DataFrame],
-) -> bool:
-    return left.keys() == right.keys() and all(
-        left[name].equals(right[name]) for name in left
     )
 
 

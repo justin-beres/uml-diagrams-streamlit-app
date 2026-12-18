@@ -23,6 +23,7 @@ from uml_diagrams.diagrams.component.application.use_cases.load_component_tables
     LoadComponentTablesUseCase,
 )
 from uml_diagrams.diagrams.component.application.use_cases.save_component_table import (
+    InvalidPersistedComponentModelError,
     SaveComponentTableUseCase,
 )
 from uml_diagrams.diagrams.component.application.validation import (
@@ -51,9 +52,9 @@ from uml_diagrams.diagrams.component.infrastructure.persistence.csv_component_ta
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
     COMPONENT_TABLE_COLUMNS,
 )
-from uml_diagrams.diagrams.component.infrastructure.visualization.puml_png_renderer import (
-    ComponentDiagramRenderingError,
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
+    PlantUmlRenderingError,
 )
 
 
@@ -122,13 +123,6 @@ def config_for(tmp_path: Path) -> ComponentConfig:
         component_interfaces_csv_path=data_directory / "component_interfaces.csv",
         assembly_connectors_csv_path=data_directory / "assembly_connectors.csv",
         component_dependencies_csv_path=data_directory / "component_dependencies.csv",
-        results_directory=tmp_path / "results",
-        plantuml_jar_path=(
-            REPOSITORY_ROOT
-            / "resources"
-            / "plantuml"
-            / "plantuml-mit-1.2026.10.jar"
-        ),
     )
 
 
@@ -332,12 +326,21 @@ def test_config_loader_resolves_all_component_data_and_resource_paths() -> None:
     assert config.component_interfaces_csv_path.name == "component_interfaces.csv"
     assert config.assembly_connectors_csv_path.name == "assembly_connectors.csv"
     assert config.component_dependencies_csv_path.name == "component_dependencies.csv"
-    assert config.results_directory == REPOSITORY_ROOT / "data" / "component" / "results"
-    assert config.plantuml_jar_path.is_file()
+    assert (
+        REPOSITORY_ROOT
+        / "resources"
+        / "plantuml"
+        / "plantuml-mit-1.2026.10.jar"
+    ).is_file()
 
 
-def test_csv_reader_loads_all_five_migrated_tables() -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+def test_csv_reader_loads_all_five_migrated_tables(
+    tmp_path: Path,
+    component_fixture_directory: Path,
+) -> None:
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     result = LoadComponentTablesUseCase(ComponentCsvReader(config)).execute()
     data = result.component_diagram_data
 
@@ -347,6 +350,15 @@ def test_csv_reader_loads_all_five_migrated_tables() -> None:
     assert len(data.assembly_connectors) == 4
     assert data.component_dependencies == ()
     assert data.components[0].package_name == "Client Applications"
+
+
+def test_component_regression_fixture_is_independent_of_application_data(
+    component_fixture_directory: Path,
+) -> None:
+    assert component_fixture_directory == (
+        REPOSITORY_ROOT / "tests" / "fixtures" / "component"
+    )
+    assert component_fixture_directory != REPOSITORY_ROOT / "data" / "component"
 
 
 def test_csv_reader_accepts_empty_optional_tables(tmp_path: Path) -> None:
@@ -382,6 +394,30 @@ def test_csv_reader_rejects_missing_file_header_and_malformed_record(tmp_path: P
     )
     with pytest.raises(ValueError, match="fewer fields"):
         ComponentCsvReader(config).load()
+
+
+def test_component_reader_requires_exact_order_and_rejects_long_rows_but_skips_blank(
+    tmp_path: Path,
+) -> None:
+    config = config_for(tmp_path)
+    write_sample_tables(config, ComponentDiagramData(components=(Component("one", "One"),)))
+
+    config.components_csv_path.write_text(
+        "name,id,package_name\nOne,one,\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="expected CSV header"):
+        ComponentCsvReader(config).load()
+
+    config.components_csv_path.write_text(
+        "id,name,package_name\none,One,,extra\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="more fields"):
+        ComponentCsvReader(config).load()
+
+    config.components_csv_path.write_text(
+        "id,name,package_name\n,, \none,One,\n", encoding="utf-8"
+    )
+    assert ComponentCsvReader(config).load().components == (Component("one", "One"),)
 
 
 @pytest.mark.parametrize(
@@ -519,7 +555,7 @@ def test_save_selected_table_rejects_references_to_unsaved_components() -> None:
     )
     writer = RecordingWriter()
 
-    with pytest.raises(ComponentDataValidationError, match="unknown component"):
+    with pytest.raises(InvalidPersistedComponentModelError, match="unknown component"):
         SaveComponentTableUseCase(writer).execute(
             SaveComponentTableRequest("component_interfaces", draft, persisted)
         )
@@ -611,8 +647,11 @@ def test_plantuml_escapes_untrusted_labels_and_source_identifiers() -> None:
 
 def test_generation_does_not_call_csv_persistence_or_modify_source_files(
     tmp_path: Path,
+    component_fixture_directory: Path,
 ) -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     paths = [
         config.components_csv_path,
         config.interfaces_csv_path,
@@ -641,13 +680,28 @@ def test_generation_does_not_call_csv_persistence_or_modify_source_files(
     or not (REPOSITORY_ROOT / "resources" / "plantuml" / "plantuml-mit-1.2026.10.jar").is_file(),
     reason="Java and the configured PlantUML JAR are required for PNG rendering.",
 )
-def test_actual_plantuml_png_rendering_uses_temporary_output(tmp_path: Path) -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+def test_actual_plantuml_png_rendering_returns_png_bytes(
+    tmp_path: Path,
+    component_fixture_directory: Path,
+) -> None:
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     renderer = PlantUmlPngRenderer(
-        plantuml_jar_path=config.plantuml_jar_path,
-        output_directory=tmp_path / "render-output",
+        plantuml_jar_path=(
+            REPOSITORY_ROOT
+            / "resources"
+            / "plantuml"
+            / "plantuml-mit-1.2026.10.jar"
+        )
     )
     use_case = GenerateComponentDiagramUseCase(renderer)
+    results_directory = REPOSITORY_ROOT / "data" / "component" / "results"
+    results_before = {
+        path.relative_to(results_directory): sha256(path.read_bytes()).digest()
+        for path in results_directory.rglob("*")
+        if path.is_file()
+    } if results_directory.exists() else {}
     migrated_result = use_case.execute(
         GenerateComponentDiagramRequest(ComponentCsvReader(config).load())
     )
@@ -657,13 +711,17 @@ def test_actual_plantuml_png_rendering_uses_temporary_output(tmp_path: Path) -> 
 
     assert migrated_result.png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
     assert multi_endpoint_result.png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
-    assert list((tmp_path / "render-output").iterdir()) == []
+    results_after = {
+        path.relative_to(results_directory): sha256(path.read_bytes()).digest()
+        for path in results_directory.rglob("*")
+        if path.is_file()
+    } if results_directory.exists() else {}
+    assert results_after == results_before
 
 
 def test_renderer_reports_missing_jar_and_invalid_output(tmp_path: Path, monkeypatch) -> None:
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=tmp_path / "missing.jar",
-        output_directory=tmp_path / "out",
     )
     with pytest.raises(FileNotFoundError, match="PlantUML JAR"):
         renderer.render("@startuml\n@enduml")
@@ -672,10 +730,9 @@ def test_renderer_reports_missing_jar_and_invalid_output(tmp_path: Path, monkeyp
     jar.write_bytes(b"jar")
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=jar,
-        output_directory=tmp_path / "out",
     )
     monkeypatch.setattr("subprocess.run", lambda *args, **kwargs: None)
-    with pytest.raises(ComponentDiagramRenderingError, match="without creating"):
+    with pytest.raises(PlantUmlRenderingError, match="without creating"):
         renderer.render("@startuml\n@enduml")
 
 
@@ -684,19 +741,18 @@ def test_renderer_reports_missing_java_and_invalid_png(tmp_path: Path, monkeypat
     jar.write_bytes(b"jar")
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=jar,
-        output_directory=tmp_path / "out",
     )
 
     def missing_java(*args, **kwargs):
         raise FileNotFoundError("java")
 
     monkeypatch.setattr("subprocess.run", missing_java)
-    with pytest.raises(ComponentDiagramRenderingError, match="Java was not found"):
+    with pytest.raises(PlantUmlRenderingError, match="Java was not found"):
         renderer.render("@startuml\n@enduml")
 
     def invalid_png(*args, **kwargs):
         Path(args[0][-1]).with_suffix(".png").write_bytes(b"not-png")
 
     monkeypatch.setattr("subprocess.run", invalid_png)
-    with pytest.raises(ComponentDiagramRenderingError, match="not a valid PNG"):
+    with pytest.raises(PlantUmlRenderingError, match="not a valid PNG"):
         renderer.render("@startuml\n@enduml")

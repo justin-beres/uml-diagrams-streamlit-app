@@ -1,0 +1,4 @@
+type,id,name,domain
+component,app_secrets,Streamlit Secrets Config,Config Layer
+component,app_dependencies,App Dependencies,Config Layer
+component,app_server,Streamlit Server,GUI Layer

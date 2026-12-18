@@ -2,9 +2,7 @@ from uml_diagrams.diagrams.component.application.dtos import (
     GenerateComponentDiagramRequest,
     GenerateComponentDiagramResult,
 )
-from uml_diagrams.diagrams.component.application.ports import (
-    ComponentDiagramRendererPort,
-)
+from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRendererPort
 from uml_diagrams.diagrams.component.application.services.plantuml_generator import (
     generate_component_plantuml,
 )
@@ -14,7 +12,7 @@ from uml_diagrams.diagrams.component.application.validation import (
 
 
 class GenerateComponentDiagramUseCase:
-    def __init__(self, renderer: ComponentDiagramRendererPort) -> None:
+    def __init__(self, renderer: PlantUmlRendererPort) -> None:
         self._renderer = renderer
 
     def execute(

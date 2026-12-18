@@ -1,0 +1,4 @@
+id,name,description
+IHttpApi,HTTP API,
+IAppApi,Application API,
+IDbAccess,Database Access,

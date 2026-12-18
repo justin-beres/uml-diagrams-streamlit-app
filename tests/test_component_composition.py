@@ -10,7 +10,7 @@ from uml_diagrams.diagrams.component.infrastructure.persistence.csv_component_ta
     ComponentCsvReader,
     ComponentCsvWriter,
 )
-from uml_diagrams.diagrams.component.infrastructure.visualization.puml_png_renderer import (
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
 )
 
@@ -29,7 +29,10 @@ def test_component_composition_constructs_dependencies_without_use_case_executio
     monkeypatch.setattr(PlantUmlPngRenderer, "render", unexpected_execution)
 
     dependencies = compose_component(
-        load_component_config(project_root=REPOSITORY_ROOT)
+        load_component_config(project_root=REPOSITORY_ROOT),
+        PlantUmlPngRenderer(
+            plantuml_jar_path=(REPOSITORY_ROOT / "resources" / "plantuml" / "plantuml-mit-1.2026.10.jar")
+        ),
     )
 
     assert isinstance(dependencies, ComponentDependencies)
@@ -54,6 +57,4 @@ def test_unified_composition_includes_component_dependencies_without_loading_dat
     container = compose_app(project_root=REPOSITORY_ROOT)
 
     assert isinstance(container.component, ComponentDependencies)
-    assert container.component.config.results_directory == (
-        REPOSITORY_ROOT / "data" / "component" / "results"
-    )
+    assert container.deployment.generate_diagram_controller is not None
