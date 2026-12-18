@@ -1,0 +1,8 @@
+id,source_node_id,target_node_id,guard,branch_order
+e01,start,submit,,10
+e02,submit,authenticate,,10
+e03,authenticate,valid,,10
+e04,valid,success,valid credentials,10
+e05,valid,failure,else,20
+e06,success,final_success,,10
+e07,failure,final_failure,,10

@@ -40,6 +40,12 @@ def component_fixture_directory() -> Path:
 
 
 @pytest.fixture
+def activity_fixture_directory() -> Path:
+    """Stable activity test data, independent of the editable application CSVs."""
+    return FIXTURES_ROOT / "activity"
+
+
+@pytest.fixture
 def isolated_application_data(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

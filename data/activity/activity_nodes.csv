@@ -1,0 +1,9 @@
+id,label,node_kind,partition_id
+start,,initial,user
+submit,Submit credentials,action,user
+authenticate,Authenticate credentials,action,firebase
+valid,Credentials valid?,decision,application
+success,Create session,action,application
+failure,Display error,action,application
+final_success,,activity_final,application
+final_failure,,activity_final,application

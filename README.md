@@ -159,8 +159,10 @@ directory and use temporary copies for any persistence tests.
 ## Activity diagram domain and rendering prototype
 
 The activity diagram page remains a placeholder. The activity domain and
-source generator are under development and are not connected to application
-configuration, persistence, navigation, or the Streamlit page.
+source generator are under development and are not connected to centralized
+application configuration, unified composition, navigation, or the Streamlit
+page. Activity-specific CSV persistence adapters and use cases are implemented
+but are not yet constructed by the application.
 
 The implemented MVP model is a constrained directed control-flow graph for a
 single activity. It supports one initial node, actions, binary decisions,
@@ -197,9 +199,59 @@ rejected with a contextual validation issue rather than rendered ambiguously.
 The source generator uses modern PlantUML activity syntax and the existing
 shared PNG renderer in actual rendering tests. It rejects unsupported cycles,
 implicit branching/merging, cross-region edges, incomplete control regions,
-and graph content that cannot be consumed by the structured translation. The
-provisional Phase 6C tables are `activities.csv`,
-`activity_partitions.csv`, `activity_nodes.csv`, `activity_edges.csv`, and
-`control_node_pairs.csv`; their exact ordered schemas remain pending developer
-review. Activity tests use deterministic in-memory aggregates and do not read
-mutable application source data.
+and graph content that cannot be consumed by the structured translation.
+Phase 6C implements the approved five-table CSV persistence model documented
+below. Domain and generation tests use deterministic in-memory aggregates;
+persistence tests use independent fixture data rather than mutable application
+source data.
+
+### Activity persistence (under development)
+
+Phase 6C adds the activity persistence layer, but the Activity Diagram page is
+still a placeholder. The application sample is stored in `data/activity/`;
+automated regression tests use an independent canonical dataset under
+`tests/fixtures/activity/`. Persistence tests copy that fixture into a temporary
+directory and never write either checked-in dataset.
+
+The five strict ordered CSV schemas are:
+
+```text
+activities.csv:          id,name,description
+activity_partitions.csv: id,name,display_order
+activity_nodes.csv:      id,label,node_kind,partition_id
+activity_edges.csv:      id,source_node_id,target_node_id,guard,branch_order
+control_node_pairs.csv:  id,structure_kind,opening_node_id,closing_node_id
+```
+
+Each dataset contains exactly one nonblank activity ID and name. Description,
+node labels where not required, partition references, and guards serialize as
+blank cells when absent. Action and decision labels are required; other
+control-node labels must be blank. `node_kind` values are `initial`, `action`,
+`decision`, `merge`, `fork`, `join`, and `activity_final`. `structure_kind`
+values are `decision_merge` and `fork_join`. Node partition references, edge
+endpoints, and control-pair endpoints must resolve within the dataset. Integer
+ordering fields accept signed decimal integer text with surrounding whitespace;
+domain validation then requires positive, unique values within their scope.
+Values are preserved without automatic renumbering. CSV headers must match the
+schema exactly and in order. UTF-8 with or without BOM is supported, as are
+quoted commas, quotes, newlines, and non-ASCII text.
+
+Application-owned reader and writer ports expose typed activity models and a
+logical `ActivityTableKind`; CSV filenames and schemas remain infrastructure
+details. Loading enforces persistence-integrity validation but permits
+incomplete authoring. Saving one table validates the complete draft, replaces
+that table in the last persisted snapshot, validates the candidate snapshot,
+and only then writes the selected CSV using the shared atomic file utility.
+Each save writes only its selected table. For example, save a new partition
+before saving nodes that reference it; save dependent edges or control pairs
+before deleting or changing referenced nodes. A failed validation or write
+does not advance the persisted snapshot. A complete draft does not mean that
+every table has been persisted.
+
+Atomic replacement protects one selected file; it is not a multi-file
+transaction. Snapshots are per session and can become stale after external
+changes. Concurrent writers can overwrite one another, and the implementation
+does not provide locking, optimistic concurrency, external-change detection,
+or crash-durability guarantees. Generation readiness and PlantUML compatibility
+are separate from persistence integrity: incomplete but referentially valid
+models can be loaded and saved, while generation applies stricter checks.

@@ -1,0 +1,12 @@
+id,label,node_kind,partition_id
+start,,initial,client
+receive,Receive request,action,client
+parallel,,fork,service
+validate,Validate request,action,service
+valid,Request valid?,decision,service
+accept,Accept request,action,service
+reject,Reject request,action,service
+merge,,merge,service
+write_audit,Write audit record,action,audit
+join,,join,service
+finish,,activity_final,service
