@@ -16,6 +16,9 @@ from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
     GenerateDeploymentPumlScriptUseCase,
 )
+from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram import (
+    GenerateDeploymentDiagramUseCase,
+)
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_uml_service import (
     GenerateDeploymentPlantUmlService,
 )
@@ -27,8 +30,8 @@ from uml_diagrams.diagrams.deployment.infrastructure.services.write_csv_files im
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_loader import (
     load_app_config,
 )
-from uml_diagrams.diagrams.deployment.infrastructure.visualization.puml_png_renderer import (
-    PumlPngRenderer,
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
+    PlantUmlPngRenderer,
 )
 
 
@@ -237,6 +240,30 @@ def test_generation_does_not_modify_source_csvs(
     assert _hashes(deployment_csvs) == before
 
 
+def test_deployment_generation_returns_source_and_png_bytes(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    data = _reader(deployment_csvs).load()
+
+    class RecordingRenderer:
+        received_source = ""
+
+        def render(self, source: str) -> bytes:
+            self.received_source = source
+            return b"generated-png-bytes"
+
+    renderer = RecordingRenderer()
+    use_case = GenerateDeploymentDiagramUseCase(
+        plantuml_generator=GenerateDeploymentPlantUmlService(),
+        renderer=renderer,
+    )
+    result = use_case.execute(DeploymentDiagramRequest(data))
+
+    assert result.plan_uml_script.startswith("@startuml")
+    assert result.png_bytes == b"generated-png-bytes"
+    assert renderer.received_source == result.plan_uml_script
+
+
 def test_deployment_configuration_resolves_repository_resources() -> None:
     config = load_app_config(REPOSITORY_ROOT)
 
@@ -247,25 +274,41 @@ def test_deployment_configuration_resolves_repository_resources() -> None:
         / "plantuml"
         / "plantuml-mit-1.2026.10.jar"
     )
-    assert config.results_directory == (
-        REPOSITORY_ROOT / "data" / "deployment" / "results"
-    )
 
 
-def test_plantuml_renderer_creates_png_in_temporary_directory(
-    tmp_path: Path,
-) -> None:
+def test_plantuml_renderer_returns_png_bytes() -> None:
     if shutil.which("java") is None:
         pytest.skip("Java is required for the PlantUML PNG renderer.")
 
     config = load_app_config(REPOSITORY_ROOT)
-    puml_path = tmp_path / "renderer-check.puml"
-    puml_path.write_text(
-        "@startuml\nAlice -> Bob: temporary verification\n@enduml\n",
-        encoding="utf-8",
+    png_bytes = PlantUmlPngRenderer(
+        plantuml_jar_path=config.jar_file,
+    ).render("@startuml\nAlice -> Bob: temporary verification\n@enduml\n")
+
+    assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+@pytest.mark.skipif(
+    shutil.which("java") is None
+    or not (
+        REPOSITORY_ROOT
+        / "resources"
+        / "plantuml"
+        / "plantuml-mit-1.2026.10.jar"
+    ).is_file(),
+    reason="Java and the configured PlantUML JAR are required for actual generation.",
+)
+def test_actual_deployment_generation_returns_png_bytes(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    config = load_app_config(REPOSITORY_ROOT)
+    data = _reader(deployment_csvs).load()
+    use_case = GenerateDeploymentDiagramUseCase(
+        plantuml_generator=GenerateDeploymentPlantUmlService(),
+        renderer=PlantUmlPngRenderer(plantuml_jar_path=config.jar_file),
     )
 
-    png_path = PumlPngRenderer(config.jar_file).render(puml_path)
+    result = use_case.execute(DeploymentDiagramRequest(data))
 
-    assert png_path.parent == tmp_path
-    assert png_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert result.plan_uml_script.startswith("@startuml")
+    assert result.png_bytes.startswith(b"\x89PNG\r\n\x1a\n")

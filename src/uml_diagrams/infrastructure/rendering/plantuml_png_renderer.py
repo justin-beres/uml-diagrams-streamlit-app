@@ -1,45 +1,43 @@
-import subprocess
 import struct
+import subprocess
 import tempfile
 import zlib
 from pathlib import Path
+
+from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRendererPort
 
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-class ComponentDiagramRenderingError(RuntimeError):
-    """Raised when PlantUML cannot produce a valid component PNG."""
+class PlantUmlRenderingError(RuntimeError):
+    """Raised when PlantUML cannot produce a valid PNG image."""
 
 
-class PlantUmlPngRenderer:
+class PlantUmlPngRenderer(PlantUmlRendererPort):
+    """Stateless adapter that renders PlantUML source in an isolated temp dir."""
+
     def __init__(
         self,
         *,
         plantuml_jar_path: Path,
-        output_directory: Path,
         timeout_seconds: int = 120,
     ) -> None:
         self._plantuml_jar_path = plantuml_jar_path
-        self._output_directory = output_directory
         self._timeout_seconds = timeout_seconds
 
-    def render(self, plantuml_source: str) -> bytes:
-        if not plantuml_source.strip():
-            raise ComponentDiagramRenderingError("PlantUML source is empty.")
+    def render(self, source: str) -> bytes:
+        if not source.strip():
+            raise PlantUmlRenderingError("PlantUML source is empty.")
         if not self._plantuml_jar_path.is_file():
             raise FileNotFoundError(
                 f"PlantUML JAR was not found: {self._plantuml_jar_path}"
             )
 
-        self._output_directory.mkdir(parents=True, exist_ok=True)
         try:
-            with tempfile.TemporaryDirectory(
-                prefix="component-render-",
-                dir=self._output_directory,
-            ) as temp_directory:
-                source_path = Path(temp_directory) / "component-diagram.puml"
-                source_path.write_text(plantuml_source, encoding="utf-8")
+            with tempfile.TemporaryDirectory(prefix="uml-plantuml-") as directory:
+                source_path = Path(directory) / "diagram.puml"
+                source_path.write_text(source, encoding="utf-8", newline="\n")
                 try:
                     subprocess.run(
                         [
@@ -55,12 +53,12 @@ class PlantUmlPngRenderer:
                         timeout=self._timeout_seconds,
                     )
                 except FileNotFoundError as exc:
-                    raise ComponentDiagramRenderingError(
+                    raise PlantUmlRenderingError(
                         "Java was not found. Install a Java runtime and make "
                         "`java` available on PATH."
                     ) from exc
                 except subprocess.TimeoutExpired as exc:
-                    raise ComponentDiagramRenderingError(
+                    raise PlantUmlRenderingError(
                         f"PlantUML rendering timed out after "
                         f"{self._timeout_seconds} seconds."
                     ) from exc
@@ -69,27 +67,33 @@ class PlantUmlPngRenderer:
                     message = f"PlantUML failed with exit code {exc.returncode}."
                     if details:
                         message = f"{message} {details}"
-                    raise ComponentDiagramRenderingError(message) from exc
+                    raise PlantUmlRenderingError(message) from exc
                 except OSError as exc:
-                    raise ComponentDiagramRenderingError(
+                    raise PlantUmlRenderingError(
                         f"Could not start PlantUML rendering: {exc}"
                     ) from exc
 
                 png_path = source_path.with_suffix(".png")
                 if not png_path.is_file():
-                    raise ComponentDiagramRenderingError(
+                    raise PlantUmlRenderingError(
                         "PlantUML completed without creating a PNG output."
                     )
-                png_bytes = png_path.read_bytes()
+                try:
+                    png_bytes = png_path.read_bytes()
+                except OSError as exc:
+                    raise PlantUmlRenderingError(
+                        f"Could not read PlantUML PNG output: {exc}"
+                    ) from exc
                 if not _is_valid_png(png_bytes):
-                    raise ComponentDiagramRenderingError(
+                    raise PlantUmlRenderingError(
                         "PlantUML output is not a valid PNG file."
                     )
                 return png_bytes
-        except PermissionError as exc:
-            raise PermissionError(
-                f"Cannot use component diagram output directory "
-                f"{self._output_directory}."
+        except PlantUmlRenderingError:
+            raise
+        except OSError as exc:
+            raise PlantUmlRenderingError(
+                f"Could not use a temporary PlantUML rendering directory: {exc}"
             ) from exc
 
 

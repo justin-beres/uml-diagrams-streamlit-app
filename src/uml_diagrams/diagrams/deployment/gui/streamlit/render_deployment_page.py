@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -90,14 +89,13 @@ def render_deployment_page(
         try:
             edited_data = deployment_data_from_edited_tables(edited_tables)
             request = DeploymentDiagramRequest(deployment_data=edited_data)
-            generated_path: Path = dependencies.diagram_image_controller.generate(
-                request
-            )
-            png_bytes = generated_path.read_bytes()
+            result = dependencies.generate_diagram_controller.generate(request)
+            png_bytes = result.png_bytes
             if not png_bytes:
                 raise RuntimeError("The generated PNG file is empty.")
             st.session_state[PREVIEW_KEY] = {
                 "png": png_bytes,
+                "plantuml_source": result.plan_uml_script,
                 "tables": _copy_tables(edited_tables),
             }
             st.session_state[PREVIEW_STALE_KEY] = False
@@ -115,6 +113,13 @@ def render_deployment_page(
             file_name="deployment-diagram.png",
             mime="image/png",
             key="deployment:download-diagram",
+        )
+        st.download_button(
+            label="Download PlantUML",
+            data=preview["plantuml_source"].encode("utf-8"),
+            file_name="deployment-diagram.puml",
+            mime="text/plain",
+            key="deployment:download-plantuml",
         )
 
 

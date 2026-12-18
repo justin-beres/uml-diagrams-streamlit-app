@@ -18,6 +18,9 @@ from uml_diagrams.diagrams.deployment.composition_root.compose_root_config impor
 from uml_diagrams.composition_root.compose_deployment import (
     compose_deployment,
 )
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
+    PlantUmlPngRenderer,
+)
 
 
 def run_standalone_app(*, project_root: Path) -> None:
@@ -26,7 +29,13 @@ def run_standalone_app(*, project_root: Path) -> None:
             project_root=project_root,
         )
     )
-    dependencies = compose_deployment(config=runtime.app_config)
+    renderer = PlantUmlPngRenderer(
+        plantuml_jar_path=runtime.app_config.jar_file,
+    )
+    dependencies = compose_deployment(
+        config=runtime.app_config,
+        renderer=renderer,
+    )
 
     run_app(
         project_root=project_root,

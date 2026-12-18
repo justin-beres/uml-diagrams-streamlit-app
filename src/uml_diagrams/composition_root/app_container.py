@@ -8,14 +8,11 @@ from uml_diagrams.diagrams.component.interface_adapters.component_controller imp
     LoadComponentTablesController,
     SaveComponentTableController,
 )
-from uml_diagrams.diagrams.deployment.composition_root.compose_app_diagram_image import (
-    DeploymentDiagramImageController,
-)
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_models import (
     AppConfig,
 )
 from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
-    GenerateScriptController,
+    GenerateDeploymentDiagramController,
     LoadTablesController,
     SaveTablesController,
 )
@@ -27,8 +24,7 @@ class DeploymentDependencies:
     config: AppConfig
     load_tables_controller: LoadTablesController
     save_tables_controller: SaveTablesController
-    generate_script_controller: GenerateScriptController
-    diagram_image_controller: DeploymentDiagramImageController
+    generate_diagram_controller: GenerateDeploymentDiagramController
 
 
 @dataclass(frozen=True, slots=True)

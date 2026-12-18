@@ -27,9 +27,9 @@ python -m streamlit run src/main/main.py
 The left navigation contains:
 
 - **Deployment Diagram** — eight editable source tables, individual explicit
-  saves, validation, and diagram preview/download.
+  saves, validation, PNG preview, and PNG/PlantUML downloads.
 - **Component Diagram** — five editable source tables, explicit per-table
-  saves, semantic validation, and diagram preview/download.
+  saves, semantic validation, PNG preview, and PNG/PlantUML downloads.
 - **Activity Diagram** — functionality under development.
 - **Sequence Diagram** — functionality under development.
 - **Quality Attribute Utility Tree** — functionality under development.
@@ -48,6 +48,23 @@ components or interfaces before saving rows that refer to them. Each CSV file
 replacement is atomic, but a set of related table saves is not a multi-file
 transaction. Concurrent sessions are not locked; a stale session can overwrite
 a table changed by another session.
+
+Both diagram pages retain the PlantUML source and PNG bytes in the current
+session preview. **Download Diagram** saves a PNG and **Download PlantUML** saves
+a `.puml` source file through the browser. Downloading does not regenerate a
+diagram or write server-side result files. Editing source tables clears both
+download controls until a new preview is generated. Deployment generation no
+longer writes fixed `.puml` or `.png` files into `data/deployment/results/`;
+existing historical result files are retained.
+
+The default exports are `deployment-diagram.png` / `deployment-diagram.puml`
+and `component-diagram.png` / `component-diagram.puml`.
+
+For manual browser verification, generate a preview on each diagram page and
+download both files. Confirm the browser saves the expected `.png` and `.puml`
+filenames, open the PNG, and confirm the PlantUML file contains the source for
+that preview. Edit a source table and confirm both downloads disappear until
+the diagram is generated again.
 
 ## Component diagram core
 

@@ -114,3 +114,10 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
             mime="image/png",
             key="component:download-diagram",
         )
+        st.download_button(
+            label="Download PlantUML",
+            data=preview["plantuml_source"].encode("utf-8"),
+            file_name="component-diagram.puml",
+            mime="text/plain",
+            key="component:download-plantuml",
+        )

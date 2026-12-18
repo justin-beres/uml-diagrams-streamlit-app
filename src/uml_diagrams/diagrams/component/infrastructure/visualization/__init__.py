@@ -1,1 +1,0 @@
-"""Component diagram rendering adapters."""

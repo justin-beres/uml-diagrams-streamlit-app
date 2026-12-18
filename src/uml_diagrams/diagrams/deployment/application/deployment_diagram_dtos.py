@@ -85,3 +85,9 @@ class DeploymentDiagramRequest:
 @dataclass(frozen=True)
 class DeploymentDiagramResult:
     plan_uml_script: str
+    png_bytes: bytes
+
+
+@dataclass(frozen=True)
+class DeploymentPumlScriptResult:
+    plan_uml_script: str

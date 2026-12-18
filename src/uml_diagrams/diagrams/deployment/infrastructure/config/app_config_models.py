@@ -27,8 +27,6 @@ class AppConfig:
     manifestations_path: Path
     node_dependencies_csv_path: Path
     component_dependencies_csv_path: Path
-    results_directory: Path
-
     column_headers_artifacts: type[ArtifactsRawColumns]
     column_headers_communication: type[CommunicationPathsRawColumns]
     column_headers_nodes: type[NodesRawColumns]

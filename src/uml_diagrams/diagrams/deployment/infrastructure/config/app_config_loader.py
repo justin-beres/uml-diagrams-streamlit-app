@@ -29,9 +29,6 @@ def load_app_config(
     plantuml_config = raw_config["plantuml"]
 
     data_dir = project_root / Path(deployment_config["data_directory"])
-    results_directory = project_root / Path(
-        deployment_config["results_directory"]
-    )
     jar_file = project_root / Path(plantuml_config["jar_file"])
 
     return AppConfig(
@@ -44,7 +41,6 @@ def load_app_config(
         manifestations_path=(data_dir / "manifestations.csv").resolve(),
         node_dependencies_csv_path=(data_dir / "dependencies_nodes.csv").resolve(),
         component_dependencies_csv_path=(data_dir / "dependencies_components.csv").resolve(),
-        results_directory=results_directory.resolve(),
         column_headers_artifacts=ArtifactsRawColumns,
         column_headers_communication=CommunicationPathsRawColumns,
         column_headers_nodes=NodesRawColumns,

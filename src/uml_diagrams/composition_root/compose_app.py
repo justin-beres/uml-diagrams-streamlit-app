@@ -4,6 +4,9 @@ from pathlib import Path
 from uml_diagrams.composition_root.app_container import ApplicationContainer
 from uml_diagrams.composition_root.compose_component import compose_component
 from uml_diagrams.composition_root.compose_deployment import compose_deployment
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
+    PlantUmlPngRenderer,
+)
 from uml_diagrams.diagrams.deployment.composition_root.compose_root_config import (
     load_runtime_config,
 )
@@ -29,12 +32,15 @@ FAVICON_RELATIVE_PATH = Path(
 
 def compose_app(*, project_root: Path) -> ApplicationContainer:
     runtime = load_runtime_config(project_root=project_root)
-    deployment = compose_deployment(config=runtime.app_config)
+    renderer = PlantUmlPngRenderer(
+        plantuml_jar_path=runtime.app_config.jar_file,
+    )
+    deployment = compose_deployment(config=runtime.app_config, renderer=renderer)
     component_config = load_component_config(
         project_root=project_root,
         config_path=runtime.settings.config_path,
     )
-    component = compose_component(config=component_config)
+    component = compose_component(config=component_config, renderer=renderer)
 
     page_renderers = {
         "deployment-diagram": partial(

@@ -9,8 +9,12 @@ from zlib import compress
 
 from streamlit.testing.v1 import AppTest
 
-from uml_diagrams.diagrams.deployment.composition_root.compose_app_diagram_image import (
-    DeploymentDiagramImageController,
+import streamlit as st
+from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    DeploymentDiagramResult,
+)
+from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
+    GenerateDeploymentDiagramController,
 )
 
 
@@ -49,19 +53,28 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
-    png_path = tmp_path / "preview.png"
-    png_path.write_bytes(_one_pixel_png())
+    png_bytes = _one_pixel_png()
     generated_node_names: list[str] = []
+    download_calls: list[dict] = []
+    original_download = st.download_button
 
     def render_diagram(controller, request):
         generated_node_names.append(request.deployment_data.nodes[0].name)
-        return png_path
+        return DeploymentDiagramResult(
+            "@startuml\n' standalone export\n@enduml",
+            png_bytes,
+        )
+
+    def capture_download(**kwargs):
+        download_calls.append(kwargs)
+        return original_download(**kwargs)
 
     monkeypatch.setattr(
-        DeploymentDiagramImageController,
+        GenerateDeploymentDiagramController,
         "generate",
         render_diagram,
     )
+    monkeypatch.setattr(st, "download_button", capture_download)
 
     source_paths = sorted((REPOSITORY_ROOT / "data" / "deployment").glob("*.csv"))
     before = {path.name: sha256(path.read_bytes()).digest() for path in source_paths}
@@ -87,11 +100,18 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
     ).click().run()
 
     assert len(app.exception) == 0, [exception.message for exception in app.exception]
-    assert any(
-        button.label == "Download Diagram"
-        for button in app.get("download_button")
-    )
+    assert {button.label for button in app.get("download_button")} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
     assert generated_node_names == ["Unsaved preview edit"]
+    assert [call["file_name"] for call in download_calls] == [
+        "deployment-diagram.png",
+        "deployment-diagram.puml",
+    ]
+    assert [call["mime"] for call in download_calls] == ["image/png", "text/plain"]
+    assert download_calls[0]["data"] == png_bytes
+    assert download_calls[1]["data"] == b"@startuml\n' standalone export\n@enduml"
     after = {path.name: sha256(path.read_bytes()).digest() for path in source_paths}
     assert after == before
     results_after = {
@@ -110,7 +130,7 @@ def test_invalid_editor_data_prevents_diagram_generation(monkeypatch) -> None:
         raise AssertionError("Invalid editor data must not reach diagram rendering.")
 
     monkeypatch.setattr(
-        DeploymentDiagramImageController,
+        GenerateDeploymentDiagramController,
         "generate",
         render_diagram,
     )

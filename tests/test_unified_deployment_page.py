@@ -9,8 +9,11 @@ from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from uml_diagrams.composition_root.compose_app import APP_TITLE
-from uml_diagrams.diagrams.deployment.composition_root.compose_app_diagram_image import (
-    DeploymentDiagramImageController,
+from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    DeploymentDiagramResult,
+)
+from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
+    GenerateDeploymentDiagramController,
 )
 from uml_diagrams.diagrams.deployment.gui.streamlit.render_deployment_page import (
     DRAFTS_KEY,
@@ -96,7 +99,7 @@ def test_invalid_data_prevents_unified_save_and_generation(monkeypatch) -> None:
         raise AssertionError("Invalid data must not reach generation.")
 
     monkeypatch.setattr(SaveTablesController, "run_save_tables_use_case", unexpected_save)
-    monkeypatch.setattr(DeploymentDiagramImageController, "generate", unexpected_generation)
+    monkeypatch.setattr(GenerateDeploymentDiagramController, "generate", unexpected_generation)
     app = _app()
     app.session_state["deployment:nodes:editor"] = {
         "edited_rows": {"0": {"ID": "invalid id"}},
@@ -166,20 +169,29 @@ def test_generation_uses_current_edits_without_writing_csvs_and_displays_downloa
     monkeypatch,
     tmp_path: Path,
 ) -> None:
-    png_path = tmp_path / "generated.png"
-    png_path.write_bytes(_one_pixel_png())
+    png_bytes = _one_pixel_png()
     generated_names: list[str] = []
     csv_before = _deployment_csv_hashes()
+    download_calls: list[dict] = []
+    original_download = st.download_button
 
     def render(self, request):
         generated_names.append(request.deployment_data.nodes[0].name)
-        return png_path
+        return DeploymentDiagramResult(
+            plan_uml_script="@startuml\n' captured source\n@enduml",
+            png_bytes=png_bytes,
+        )
+
+    def capture_download(**kwargs):
+        download_calls.append(kwargs)
+        return original_download(**kwargs)
 
     def unexpected_write(*args, **kwargs):
         raise AssertionError("Showing a diagram must not save source data.")
 
-    monkeypatch.setattr(DeploymentDiagramImageController, "generate", render)
+    monkeypatch.setattr(GenerateDeploymentDiagramController, "generate", render)
     monkeypatch.setattr(DeploymentCsvWriter, "save_table", unexpected_write)
+    monkeypatch.setattr(st, "download_button", capture_download)
     app = _app()
     app.session_state["deployment:nodes:editor"] = {
         "edited_rows": {"0": {"Name": "Unsaved unified edit"}},
@@ -192,7 +204,22 @@ def test_generation_uses_current_edits_without_writing_csvs_and_displays_downloa
     assert generated_names == ["Unsaved unified edit"]
     assert app.get("image")
     assert any(button.label == "Download Diagram" for button in app.get("download_button"))
-    assert app.session_state[PREVIEW_KEY]["png"] == png_path.read_bytes()
+    assert app.session_state[PREVIEW_KEY]["png"] == png_bytes
+    assert [call["file_name"] for call in download_calls] == [
+        "deployment-diagram.png",
+        "deployment-diagram.puml",
+    ]
+    assert [call["mime"] for call in download_calls] == [
+        "image/png",
+        "text/plain",
+    ]
+    assert download_calls[0]["data"] == png_bytes
+    assert download_calls[1]["data"] == (
+        "@startuml\n' captured source\n@enduml".encode("utf-8")
+    )
+    assert app.session_state[PREVIEW_KEY]["plantuml_source"] == (
+        "@startuml\n' captured source\n@enduml"
+    )
     assert _deployment_csv_hashes() == csv_before
 
 
@@ -200,12 +227,13 @@ def test_editing_after_preview_clears_stale_preview_and_reports_reason(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
-    png_path = tmp_path / "generated.png"
-    png_path.write_bytes(_one_pixel_png())
+    png_bytes = _one_pixel_png()
     monkeypatch.setattr(
-        DeploymentDiagramImageController,
+        GenerateDeploymentDiagramController,
         "generate",
-        lambda self, request: png_path,
+        lambda self, request: DeploymentDiagramResult(
+            "@startuml\n@enduml", png_bytes
+        ),
     )
     app = _app()
     _button(app, "deployment:show-diagram").click().run()
@@ -223,6 +251,46 @@ def test_editing_after_preview_clears_stale_preview_and_reports_reason(
     assert app.session_state[PREVIEW_STALE_KEY] is True
     assert any("preview was cleared" in warning.value for warning in app.warning)
     assert not app.get("image")
+    assert not app.get("download_button")
+
+
+def test_unchanged_deployment_preview_and_both_exports_survive_navigation(
+    monkeypatch,
+) -> None:
+    png_bytes = _one_pixel_png()
+    generated = []
+
+    def generate(self, request):
+        generated.append(request)
+        return DeploymentDiagramResult("@startuml\n@enduml", png_bytes)
+
+    monkeypatch.setattr(GenerateDeploymentDiagramController, "generate", generate)
+    app = _app()
+    _button(app, "deployment:show-diagram").click().run()
+    assert app.session_state[PREVIEW_KEY] is not None
+
+    component_hash = next(
+        page_hash
+        for page_hash, page in app._registered_pages.items()
+        if page["page_name"] == "Component Diagram"
+    )
+    app._page_hash = component_hash
+    app.run()
+    deployment_hash = next(
+        page_hash
+        for page_hash, page in app._registered_pages.items()
+        if page["page_name"] == "Deployment Diagram"
+    )
+    app._page_hash = deployment_hash
+    app.run()
+
+    assert not app.exception
+    assert len(generated) == 1
+    assert app.session_state[PREVIEW_KEY]["png"] == png_bytes
+    assert {button.label for button in app.get("download_button")} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
 
 
 def test_editor_drafts_remain_separate_from_widget_state() -> None:

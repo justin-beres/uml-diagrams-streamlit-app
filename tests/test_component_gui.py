@@ -19,7 +19,7 @@ from uml_diagrams.diagrams.component.gui.streamlit.render_component_page import 
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_component_tables import (
     ComponentCsvWriter,
 )
-from uml_diagrams.diagrams.component.infrastructure.visualization.puml_png_renderer import (
+from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
 )
 
@@ -279,12 +279,19 @@ def test_generation_uses_unsaved_drafts_and_never_writes_csv(
     )
     assert app.get("image")
     download_elements = app.get("download_button")
-    assert len(download_elements) == 1
-    assert download_elements[0].key == "component:download-diagram"
-    assert len(download_calls) == 1
+    assert {element.label for element in download_elements} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
+    assert [call["file_name"] for call in download_calls] == [
+        "component-diagram.png",
+        "component-diagram.puml",
+    ]
+    assert [call["mime"] for call in download_calls] == ["image/png", "text/plain"]
     assert download_calls[0]["data"] == app.session_state[PREVIEW_KEY]["png"]
-    assert download_calls[0]["file_name"] == "component-diagram.png"
-    assert download_calls[0]["mime"] == "image/png"
+    assert download_calls[1]["data"] == app.session_state[PREVIEW_KEY][
+        "plantuml_source"
+    ].encode("utf-8")
     assert _csv_hashes() == hashes_before
 
 
@@ -349,7 +356,10 @@ def test_component_drafts_and_unchanged_preview_survive_navigation() -> None:
     )
     assert app.session_state[PREVIEW_KEY]["plantuml_source"] == "verified source"
     assert app.get("image")
-    assert app.get("download_button")
+    assert {button.label for button in app.get("download_button")} == {
+        "Download Diagram",
+        "Download PlantUML",
+    }
 
 
 def test_navigation_does_not_save_or_generate_and_states_remain_independent(
