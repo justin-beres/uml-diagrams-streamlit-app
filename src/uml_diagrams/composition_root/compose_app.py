@@ -65,7 +65,10 @@ def compose_app(
             component_page.render,
             dependencies=component,
         ),
-        "activity-diagram": activity_page.render,
+        "activity-diagram": partial(
+            activity_page.render,
+            controller=activity.activity_controller,
+        ),
         "sequence-diagram": sequence_page.render,
         "quality-attribute-utility-tree": utility_tree_page.render,
     }

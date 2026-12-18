@@ -40,7 +40,8 @@ def test_activity_domain_and_generator_have_clean_dependency_boundaries() -> Non
 
 def test_activity_feature_keeps_persistence_infrastructure_separate_from_application() -> None:
     modules = {path.relative_to(ACTIVITY).as_posix() for path in ACTIVITY.rglob("*.py")}
-    assert not any("gui/" in path for path in modules)
+    assert "gui/streamlit/render_activity_page.py" in modules
+    assert "gui/streamlit/activity_table_mapper.py" in modules
     assert "application/services/plantuml_generator.py" in modules
     assert "infrastructure/persistence/csv_activity_reader.py" in modules
     assert "infrastructure/persistence/csv_activity_writer.py" in modules

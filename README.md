@@ -1,8 +1,9 @@
 # UML Diagram Streamlit App
 
 This repository contains one Streamlit application shell and independently
-reusable diagram packages. The unified app presents five pages. Deployment and
-component diagrams are operational; the remaining three pages are placeholders.
+reusable diagram packages. The unified app presents five pages. Deployment,
+Component, and Activity diagrams are operational; Sequence and Quality
+Attribute Utility Tree remain placeholders.
 
 ## Environment setup
 
@@ -70,7 +71,8 @@ The left navigation contains:
   saves, validation, PNG preview, and PNG/PlantUML downloads.
 - **Component Diagram** — five editable source tables, explicit per-table
   saves, semantic validation, PNG preview, and PNG/PlantUML downloads.
-- **Activity Diagram** — functionality under development.
+- **Activity Diagram** — five editable tables, independent saves, validation,
+  unsaved-draft generation, PNG preview, and PNG/PlantUML downloads.
 - **Sequence Diagram** — functionality under development.
 - **Quality Attribute Utility Tree** — functionality under development.
 
@@ -104,7 +106,7 @@ Atomic replacement does not provide cross-session locking, optimistic
 concurrency, external-change detection, multi-file transactions, or guaranteed
 crash durability across filesystems.
 
-Both diagram pages retain the PlantUML source and PNG bytes in the current
+All operational diagram pages retain the PlantUML source and PNG bytes in the current
 session preview. **Download Diagram** saves a PNG and **Download PlantUML** saves
 a `.puml` source file through the browser. Downloading does not regenerate a
 diagram or write server-side result files. Editing source tables clears both
@@ -112,10 +114,11 @@ download controls until a new preview is generated. Deployment generation no
 longer writes fixed `.puml` or `.png` files into `data/deployment/results/`;
 existing historical result files are retained.
 
-The default exports are `deployment-diagram.png` / `deployment-diagram.puml`
-and `component-diagram.png` / `component-diagram.puml`.
+The default exports are `deployment-diagram.png` / `deployment-diagram.puml`,
+`component-diagram.png` / `component-diagram.puml`, and
+`activity-diagram.png` / `activity-diagram.puml`.
 
-For manual browser verification, generate a preview on each diagram page and
+For manual browser verification, generate a preview on each operational diagram page and
 download both files. Confirm the browser saves the expected `.png` and `.puml`
 filenames, open the PNG, and confirm the PlantUML file contains the source for
 that preview. Edit a source table and confirm both downloads disappear until
@@ -161,8 +164,8 @@ validation, and preview/download flow.
 python -m pytest
 ```
 
-Regression tests use deterministic datasets under `tests/fixtures/deployment/`
-and `tests/fixtures/component/`. These files are separate from the editable
+Regression tests use deterministic datasets under `tests/fixtures/deployment/`,
+`tests/fixtures/component/`, and `tests/fixtures/activity/`. These files are separate from the editable
 application source CSVs under `data/`. Persistence and Streamlit integration
 tests copy the fixture datasets into per-test temporary directories before
 loading or writing data, so changes to application diagrams do not change
@@ -170,13 +173,12 @@ regression expectations or test inputs. New diagram capabilities should add
 small, semantically valid datasets under their own `tests/fixtures/<feature>/`
 directory and use temporary copies for any persistence tests.
 
-## Activity diagram domain and rendering prototype
+## Activity semantic model
 
-The activity diagram page remains a placeholder. The activity domain and
-source generator are under development and are not connected to centralized
-application configuration, unified composition, navigation, or the Streamlit
-page. Activity-specific CSV persistence adapters and use cases are implemented
-but are not yet constructed by the application.
+The activity domain, source generator, persistence, centralized composition,
+and Streamlit presentation are implemented and integrated into the unified app.
+The semantic model remains a constrained MVP rather than the complete UML
+Activity Diagram specification.
 
 The implemented MVP model is a constrained directed control-flow graph for a
 single activity. It supports one initial node, actions, binary decisions,
@@ -214,22 +216,56 @@ The source generator uses modern PlantUML activity syntax and the existing
 shared PNG renderer in actual rendering tests. It rejects unsupported cycles,
 implicit branching/merging, cross-region edges, incomplete control regions,
 and graph content that cannot be consumed by the structured translation.
-Phase 6C implements the approved five-table CSV persistence model documented
-below. Domain and generation tests use deterministic in-memory aggregates;
+The five-table CSV persistence model is documented below. Domain and generation
+tests use deterministic in-memory aggregates;
 persistence tests use independent fixture data rather than mutable application
 source data.
 
-### Activity application workflow (headless capability implemented)
+### Activity Diagram authoring and generation
 
 The activity domain, persistence adapters, load/save and generation use cases,
-in-process controller, centralized configuration, and production dependency
-composition are implemented. The unified application container exposes the
-`ActivityController`. The Activity Diagram page is still a placeholder;
-Streamlit table editing, session state, preview, and download integration remain pending.
-The application sample is stored in `data/activity/`;
+in-process controller, centralized configuration, production dependency
+composition, and unified Activity Diagram page are implemented. The application
+container exposes the composed `ActivityController`. The application sample is
+stored in `data/activity/`;
 automated regression tests use an independent canonical dataset under
 `tests/fixtures/activity/`. Persistence tests copy that fixture into a temporary
 directory and never write either checked-in dataset.
+
+The page has a fixed one-row Activity metadata editor and dynamic editors for
+Activity Partitions, Activity Nodes, Control Node Pairs, and Activity Edges.
+Node kinds and control-structure kinds use the domain enum values; partition
+display order and edge branch order are integer fields. Order values may have
+gaps and are never automatically renumbered. IDs and foreign-key fields remain
+editable text so a draft can refer to newly added, unsaved records.
+
+Each **Save Changes** button saves only its table. For example, create a
+partition and a node that references it, then save Partitions before Nodes.
+When deleting a referenced record, remove and save dependent edges, nodes, or
+control associations first. Candidate persisted-model validation rejects a
+selected-table save that would leave broken references; rejected saves retain
+the draft and prior persisted snapshot. A complete draft does not mean every
+table has been saved.
+
+**Show Diagram** uses the current values from all five editors, including
+unsaved changes, and does not save CSV data. A successful preview retains the
+matching PlantUML source and PNG bytes in the session. The browser download
+controls save `activity-diagram.png` (`image/png`) and
+`activity-diagram.puml` (`text/plain`) from that same generation result. No
+permanent server-side result files are needed. Editing any table clears the
+preview and both downloads until the user generates the diagram again.
+
+Activity generation supports the constrained directed-graph subset described
+above: one initial node, binary decisions, explicit decision/merge associations
+for converging branches, structured fork/join regions, nested decisions within
+supported regions, and flat partitions. Loops, cyclic graphs, multiway
+decisions, nested forks, flow-final nodes, and unstructured crossing control
+flow remain unsupported. An incomplete but persistence-valid activity can be
+saved, while generation requires a complete, supported activity structure.
+Drafts and persisted snapshots survive page navigation within the current
+session. External file changes are not detected automatically; snapshots can
+become stale, concurrent writers are not locked, and related table saves are
+not a multi-file transaction.
 
 The five strict ordered CSV schemas are:
 

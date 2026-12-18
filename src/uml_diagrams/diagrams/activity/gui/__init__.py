@@ -1,0 +1,1 @@
+"""Activity diagram presentation adapters."""
