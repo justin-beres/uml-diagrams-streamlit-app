@@ -23,3 +23,14 @@ class SaveActivityTableRequest:
 class SaveActivityTableResult:
     selected_table: ActivityTableKind
     persisted_model: ActivityDiagram
+
+
+@dataclass(frozen=True, slots=True)
+class GenerateActivityDiagramRequest:
+    model: ActivityDiagram
+
+
+@dataclass(frozen=True, slots=True)
+class GenerateActivityDiagramResult:
+    plantuml_source: str
+    png_bytes: bytes

@@ -60,3 +60,22 @@ def test_activity_feature_keeps_persistence_infrastructure_separate_from_applica
             for name in imports
         ), path
 
+
+def test_activity_controller_and_generation_use_case_use_ports_not_adapters() -> None:
+    controller = ACTIVITY / "interface_adapters" / "activity_controller.py"
+    use_case = ACTIVITY / "application" / "use_cases" / "generate_activity_diagram_use_case.py"
+    assert "uml_diagrams.application.ports.plantuml_renderer" in _imports(use_case)
+    for path in (controller, use_case):
+        imports = _imports(path)
+        assert not any(
+            name.startswith((
+                "uml_diagrams.infrastructure",
+                "streamlit",
+                "pandas",
+                "uml_diagrams.diagrams.deployment",
+                "uml_diagrams.diagrams.component",
+            ))
+            for name in imports
+        ), path
+    assert "uml_diagrams.diagrams.activity.infrastructure" not in _imports(controller)
+

@@ -1,3 +1,8 @@
+from uml_diagrams.diagrams.activity.domain.validation_errors import (
+    ActivityValidationError,
+)
+
+
 class ActivityPersistenceError(RuntimeError):
     """Base for activity data access failures, not semantic validation."""
 
@@ -12,6 +17,14 @@ class ActivityMappingError(ActivityPersistenceError):
 
 class ActivityWriteError(ActivityPersistenceError):
     """A selected activity table could not be persisted."""
+
+
+class ActivityPlantUmlCompatibilityError(ActivityValidationError):
+    """Domain-ready activity data cannot be expressed by the PlantUML syntax."""
+
+
+class ActivityRenderingError(RuntimeError):
+    """The renderer port failed while rendering valid generated source."""
 
 
 class InvalidPersistedActivityModelError(ValueError):

@@ -3,10 +3,12 @@
 from uml_diagrams.diagrams.activity.domain.entities import ActivityDiagram
 from uml_diagrams.diagrams.activity.domain.enums import ActivityNodeKind
 from uml_diagrams.diagrams.activity.domain.validation_errors import (
-    ActivityValidationError,
     ActivityValidationIssue,
     IssueSeverity,
     ValidationProfile,
+)
+from uml_diagrams.diagrams.activity.application.errors import (
+    ActivityPlantUmlCompatibilityError,
 )
 
 
@@ -67,7 +69,7 @@ def validate_plantuml_compatibility(diagram: ActivityDiagram) -> None:
             )
 
     if issues:
-        raise ActivityValidationError(tuple(issues))
+        raise ActivityPlantUmlCompatibilityError(tuple(issues))
 
 
 def _unsafe_plantuml_text(value: str) -> bool:

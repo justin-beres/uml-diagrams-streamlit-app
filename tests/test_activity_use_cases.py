@@ -263,6 +263,67 @@ def test_save_association_removal_before_changing_associated_node_kind(tmp_path:
     assert next(node for node in after_node.nodes if node.id == "parallel").kind is Kind.ACTION
 
 
+def test_node_deletion_referenced_by_persisted_control_pair_requires_pair_first(
+    tmp_path: Path,
+) -> None:
+    import hashlib
+
+    data = tmp_path / "activity"
+    shutil.copytree(FIXTURE, data)
+    persisted = _load(data)
+    draft = replace(
+        persisted,
+        nodes=tuple(node for node in persisted.nodes if node.id != "merge"),
+        edges=tuple(
+            edge for edge in persisted.edges
+            if edge.source_node_id != "merge" and edge.target_node_id != "merge"
+        ),
+        control_pairs=tuple(pair for pair in persisted.control_pairs if pair.id != "decision-region"),
+    )
+
+    # The full draft has removed all edge and pair references, so the candidate
+    # node-save failure below isolates the still-persisted pair endpoint.
+    from uml_diagrams.diagrams.activity.domain.validation import validate_persistence_integrity
+
+    validate_persistence_integrity(draft)
+    use_case = SaveActivityTableUseCase(ActivityCsvWriter(data))
+    after_edges = use_case.execute(
+        SaveActivityTableRequest(ActivityTableKind.EDGES, draft, persisted)
+    ).persisted_model
+    before_rejected_save = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in data.glob("*.csv")
+    }
+
+    with pytest.raises(InvalidPersistedActivityModelError) as error:
+        use_case.execute(
+            SaveActivityTableRequest(ActivityTableKind.NODES, draft, after_edges)
+        )
+    pair_issue = next(
+        issue for issue in error.value.issues
+        if issue.rule_id == "ACT-PAIR-REFERENCE"
+    )
+    assert pair_issue.entity_id == "decision-region"
+    assert "merge" in pair_issue.related_ids
+    after_rejected_save = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in data.glob("*.csv")
+    }
+    assert after_rejected_save == before_rejected_save
+
+    after_pairs = use_case.execute(
+        SaveActivityTableRequest(
+            ActivityTableKind.CONTROL_NODE_PAIRS, draft, after_edges
+        )
+    ).persisted_model
+    after_nodes = use_case.execute(
+        SaveActivityTableRequest(ActivityTableKind.NODES, draft, after_pairs)
+    ).persisted_model
+    assert _load(data) == after_nodes
+    assert all(node.id != "merge" for node in after_nodes.nodes)
+    assert all(pair.id != "decision-region" for pair in after_nodes.control_pairs)
+
+
 def test_activity_metadata_save_does_not_save_other_tables(tmp_path: Path) -> None:
     data = tmp_path / "activity"
     shutil.copytree(FIXTURE, data)
