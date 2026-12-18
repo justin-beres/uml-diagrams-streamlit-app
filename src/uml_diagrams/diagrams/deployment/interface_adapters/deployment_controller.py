@@ -6,6 +6,8 @@ from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import
     DeploymentDiagramResult,
     LoadRelationshipTablesResult,
     DeploymentPumlScriptResult,
+    SaveRelationshipTablesRequest,
+    SaveRelationshipTablesResult,
 )
 from uml_diagrams.diagrams.deployment.application.tables.load_tables_use_case import (
     LoadRelationshipTablesUseCase,
@@ -41,10 +43,9 @@ class SaveTablesController:
 
     def run_save_tables_use_case(
             self,
-            table_name: str,
-            data: DeploymentData,
-    ) -> None:
-        self._use_case.execute(table_name=table_name, data=data)
+            request: SaveRelationshipTablesRequest,
+    ) -> SaveRelationshipTablesResult:
+        return self._use_case.execute(request)
 
 
 class GenerateScriptController:

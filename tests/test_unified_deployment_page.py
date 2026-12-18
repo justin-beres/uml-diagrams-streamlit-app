@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -11,12 +12,14 @@ from streamlit.testing.v1 import AppTest
 from uml_diagrams.composition_root.compose_app import APP_TITLE
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
     DeploymentDiagramResult,
+    SaveRelationshipTablesResult,
 )
 from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller import (
     GenerateDeploymentDiagramController,
 )
 from uml_diagrams.diagrams.deployment.gui.streamlit.render_deployment_page import (
     DRAFTS_KEY,
+    PERSISTED_DATA_KEY,
     PREVIEW_KEY,
     PREVIEW_STALE_KEY,
 )
@@ -54,6 +57,26 @@ def _one_pixel_png() -> bytes:
     return stream.getvalue()
 
 
+def _saved_result(request):
+    field = {
+        "nodes": "nodes",
+        "artifacts": "artifacts",
+        "communication_paths": "communication_paths",
+        "components": "components",
+        "component_deployments": "component_deployments",
+        "manifestations": "manifestations",
+        "node_dependencies": "node_dependencies",
+        "component_dependencies": "component_dependencies",
+    }[request.table_name]
+    return SaveRelationshipTablesResult(
+        table_name=request.table_name,
+        persisted_deployment_data=replace(
+            request.persisted_deployment_data,
+            **{field: getattr(request.deployment_data, field)},
+        ),
+    )
+
+
 def test_unified_deployment_page_loads_all_editors_with_namespaced_keys() -> None:
     app = _app()
 
@@ -68,8 +91,9 @@ def test_unified_deployment_page_loads_all_editors_with_namespaced_keys() -> Non
 def test_selected_table_save_validates_and_saves_only_that_table(monkeypatch) -> None:
     saves: list[tuple[str, str]] = []
 
-    def record_save(self, *, table_name, data):
-        saves.append((table_name, data.nodes[0].name))
+    def record_save(self, request):
+        saves.append((request.table_name, request.deployment_data.nodes[0].name))
+        return _saved_result(request)
 
     monkeypatch.setattr(SaveTablesController, "run_save_tables_use_case", record_save)
     app = _app()
@@ -83,6 +107,103 @@ def test_selected_table_save_validates_and_saves_only_that_table(monkeypatch) ->
     assert not app.exception
     assert saves == [("nodes", "Edited node")]
     assert any("Saved nodes to" in item.value for item in app.success)
+    assert app.session_state[PERSISTED_DATA_KEY].nodes[0].name == "Edited node"
+
+
+def test_successful_save_advances_only_persisted_selected_table_and_keeps_other_drafts(
+    monkeypatch,
+) -> None:
+    def save_component_table(self, request):
+        return _saved_result(request)
+
+    monkeypatch.setattr(
+        SaveTablesController, "run_save_tables_use_case", save_component_table
+    )
+    app = _app()
+    persisted_nodes = app.session_state[PERSISTED_DATA_KEY].nodes
+    app.session_state["deployment:nodes:editor"] = {
+        "edited_rows": {"0": {"Name": "Unpersisted node draft"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.session_state["deployment:components:editor"] = {
+        "edited_rows": {"0": {"Name": "Saved component name"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    _button(app, "deployment:components:save").click().run()
+
+    assert not app.exception
+    assert app.session_state[PERSISTED_DATA_KEY].nodes == persisted_nodes
+    assert app.session_state[PERSISTED_DATA_KEY].components[0].name == (
+        "Saved component name"
+    )
+    assert app.session_state[DRAFTS_KEY]["nodes"].iloc[0]["Name"] == (
+        "Unpersisted node draft"
+    )
+
+
+def test_invalid_persisted_candidate_keeps_draft_and_snapshot_and_explains_save_order():
+    app = _app()
+    persisted_before = app.session_state[PERSISTED_DATA_KEY]
+    existing_node_id = persisted_before.nodes[0].id
+    app.session_state["deployment:nodes:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "ID": "draft_node",
+                "Name": "Draft node",
+                "Kind": "device",
+                "Parent Node ID": None,
+            }
+        ],
+        "deleted_rows": [],
+    }
+    app.session_state["deployment:node_dependencies:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "Source ID": existing_node_id,
+                "Target ID": "draft_node",
+                "Label": "draft relation",
+            }
+        ],
+        "deleted_rows": [],
+    }
+    _button(app, "deployment:node_dependencies:save").click().run()
+
+    assert not app.exception
+    assert any("Save referenced nodes" in item.value for item in app.error)
+    assert app.session_state[PERSISTED_DATA_KEY] == persisted_before
+    assert any(
+        node_id == "draft_node"
+        for node_id in app.session_state[DRAFTS_KEY]["nodes"]["ID"].tolist()
+    )
+    assert "draft_node" in app.session_state[DRAFTS_KEY]["node_dependencies"][
+        "Target ID"
+    ].tolist()
+
+
+def test_persistence_failure_keeps_previous_snapshot_and_current_draft(monkeypatch):
+    def fail_save(self, request):
+        raise OSError("temporary write failure")
+
+    monkeypatch.setattr(SaveTablesController, "run_save_tables_use_case", fail_save)
+    app = _app()
+    persisted_before = app.session_state[PERSISTED_DATA_KEY]
+    app.session_state["deployment:nodes:editor"] = {
+        "edited_rows": {"0": {"Name": "Draft survives writer error"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    _button(app, "deployment:nodes:save").click().run()
+
+    assert not app.exception
+    assert app.session_state[PERSISTED_DATA_KEY] == persisted_before
+    assert app.session_state[DRAFTS_KEY]["nodes"].iloc[0]["Name"] == (
+        "Draft survives writer error"
+    )
+    assert any("temporary write failure" in item.value for item in app.error)
 
 
 def test_invalid_data_prevents_unified_save_and_generation(monkeypatch) -> None:
@@ -119,9 +240,12 @@ def test_invalid_data_prevents_unified_save_and_generation(monkeypatch) -> None:
 def test_dynamic_rows_are_included_in_selected_table_save(monkeypatch) -> None:
     saved_component_ids: list[str] = []
 
-    def record_save(self, *, table_name, data):
-        assert table_name == "components"
-        saved_component_ids.extend(component.id for component in data.components)
+    def record_save(self, request):
+        assert request.table_name == "components"
+        saved_component_ids.extend(
+            component.id for component in request.deployment_data.components
+        )
+        return _saved_result(request)
 
     monkeypatch.setattr(SaveTablesController, "run_save_tables_use_case", record_save)
     app = _app()
@@ -146,13 +270,14 @@ def test_dynamic_rows_are_included_in_selected_table_save(monkeypatch) -> None:
 def test_dynamic_row_deletion_is_included_in_selected_table_save(monkeypatch) -> None:
     saved_dependency_count: list[int] = []
 
-    def record_save(self, *, table_name, data):
-        assert table_name == "node_dependencies"
-        saved_dependency_count.append(len(data.node_dependencies))
+    def record_save(self, request):
+        assert request.table_name == "node_dependencies"
+        saved_dependency_count.append(len(request.deployment_data.node_dependencies))
+        return _saved_result(request)
 
     monkeypatch.setattr(SaveTablesController, "run_save_tables_use_case", record_save)
     app = _app()
-    original_count = len(app.session_state["deployment:source-data"].node_dependencies)
+    original_count = len(app.session_state[PERSISTED_DATA_KEY].node_dependencies)
     assert original_count > 0
     app.session_state["deployment:node_dependencies:editor"] = {
         "edited_rows": {},

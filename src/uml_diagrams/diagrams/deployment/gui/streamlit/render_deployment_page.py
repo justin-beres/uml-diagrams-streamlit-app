@@ -9,6 +9,10 @@ from uml_diagrams.composition_root.app_container import DeploymentDependencies
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
     DeploymentData,
     DeploymentDiagramRequest,
+    SaveRelationshipTablesRequest,
+)
+from uml_diagrams.diagrams.deployment.application.tables.save_relationship_tables_use_case import (
+    InvalidPersistedDeploymentModelError,
 )
 from uml_diagrams.diagrams.deployment.gui.streamlit.render_tables_screen import (
     render_tables_screen,
@@ -18,7 +22,7 @@ from uml_diagrams.diagrams.deployment.interface_adapters.deployment_table_mapper
 )
 
 
-SOURCE_DATA_KEY = "deployment:source-data"
+PERSISTED_DATA_KEY = "deployment:persisted"
 DRAFTS_KEY = "deployment:drafts"
 PREVIEW_KEY = "deployment:preview"
 PREVIEW_STALE_KEY = "deployment:preview-stale"
@@ -32,11 +36,11 @@ def render_deployment_page(
     """Render deployment tables and actions without configuring the app shell."""
     st.title("Deployment Diagram")
 
-    if SOURCE_DATA_KEY not in st.session_state:
-        st.session_state[SOURCE_DATA_KEY] = (
+    if PERSISTED_DATA_KEY not in st.session_state:
+        st.session_state[PERSISTED_DATA_KEY] = (
             dependencies.load_tables_controller.run_load_tables_use_case()
         )
-    source_data: DeploymentData = st.session_state[SOURCE_DATA_KEY]
+    source_data: DeploymentData = st.session_state[PERSISTED_DATA_KEY]
     drafts: Mapping[str, pd.DataFrame] = st.session_state.get(DRAFTS_KEY, {})
 
     edited_tables, save_requests = render_tables_screen(
@@ -60,13 +64,32 @@ def render_deployment_page(
     for table_name in save_requests:
         try:
             edited_data = deployment_data_from_edited_tables(edited_tables)
-            dependencies.save_tables_controller.run_save_tables_use_case(
-                table_name=table_name,
-                data=edited_data,
+        except (ValueError, KeyError, TypeError) as exc:
+            st.error(
+                f"The current deployment draft is invalid and was not saved: {exc}"
             )
+            continue
+
+        try:
+            result = dependencies.save_tables_controller.run_save_tables_use_case(
+                SaveRelationshipTablesRequest(
+                    table_name=table_name,
+                    deployment_data=edited_data,
+                    persisted_deployment_data=st.session_state[PERSISTED_DATA_KEY],
+                )
+            )
+            st.session_state[PERSISTED_DATA_KEY] = result.persisted_deployment_data
             st.success(
                 f"Saved {table_name.replace('_', ' ')} to "
                 f"{csv_paths_by_table[table_name]}"
+            )
+        except InvalidPersistedDeploymentModelError as exc:
+            st.error(
+                f"Could not save the {table_name.replace('_', ' ')} table. "
+                "Saving it alone would leave persisted deployment data invalid. "
+                "Save referenced nodes, components, or artifacts first; when "
+                "deleting referenced records, save dependent relationships first. "
+                f"Details: {exc}"
             )
         except (ValueError, OSError, RuntimeError) as exc:
             st.error(

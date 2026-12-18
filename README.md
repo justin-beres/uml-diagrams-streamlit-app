@@ -36,10 +36,15 @@ The left navigation contains:
 
 Deployment table drafts are held in the current Streamlit session. They survive
 navigation between pages, but a save is required to write changes to CSV files.
-Show Diagram uses the current drafts and does not save them. A preview is cleared
-with a message when its source tables change; an unchanged preview remains when
-you navigate away and return. Unsaved drafts are session data and do not survive
-a server restart.
+The page also keeps a separate persisted-data snapshot for selected-table
+integrity checks. Saving validates both the complete draft and the model that
+would result from replacing only the selected persisted table. Save referenced
+nodes, components, or artifacts first; when deleting referenced records, save
+the dependent relationships first. Show Diagram uses the current drafts and
+does not save them. A preview is cleared with a message when its source tables
+change; an unchanged preview remains when you navigate away and return. Unsaved
+drafts and persisted snapshots are session data and do not survive a server
+restart.
 
 Component table drafts and generated previews follow the same session lifetime.
 Component saves write only the selected table and validate that replacing that
@@ -48,6 +53,13 @@ components or interfaces before saving rows that refer to them. Each CSV file
 replacement is atomic, but a set of related table saves is not a multi-file
 transaction. Concurrent sessions are not locked; a stale session can overwrite
 a table changed by another session.
+
+Deployment integrity checks are relative to the persisted snapshot loaded for
+that Streamlit session. Changes made to CSV files outside the session can make
+that snapshot stale, and concurrent sessions can overwrite each other's table
+updates (last writer wins). Independent table saves do not form a multi-file
+transaction. Deployment's CSV writer is not yet atomic; atomic deployment file
+replacement is deferred to Phase 5D.
 
 Both diagram pages retain the PlantUML source and PNG bytes in the current
 session preview. **Download Diagram** saves a PNG and **Download PlantUML** saves

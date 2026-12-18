@@ -11,7 +11,14 @@ from uml_diagrams.diagrams.deployment.application.deployment_data_validation imp
     validate_deployment_data,
 )
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import (
+    ComponentDeployment,
+    DeploymentNode,
+    DeploymentArtifact,
+    DeploymentComponent,
     DeploymentDiagramRequest,
+    Manifestation,
+    NodeDependency,
+    SaveRelationshipTablesRequest,
 )
 from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_diagram_use_case import (
     GenerateDeploymentPumlScriptUseCase,
@@ -23,6 +30,7 @@ from uml_diagrams.diagrams.deployment.application.plant_uml.generate_deployment_
     GenerateDeploymentPlantUmlService,
 )
 from uml_diagrams.diagrams.deployment.application.tables.save_relationship_tables_use_case import (
+    InvalidPersistedDeploymentModelError,
     SaveRelationshipTablesUseCase,
 )
 from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files import DeploymentCsvReader
@@ -212,11 +220,348 @@ def test_save_use_case_rejects_invalid_data_before_writing(
 
     with pytest.raises(ValueError, match="must start with a letter"):
         use_case.execute(
-            table_name="nodes",
-            data=replace(data, nodes=(invalid_node, *data.nodes[1:])),
+            SaveRelationshipTablesRequest(
+                table_name="nodes",
+                deployment_data=replace(
+                    data, nodes=(invalid_node, *data.nodes[1:])
+                ),
+                persisted_deployment_data=data,
+            )
         )
 
     assert writer.called is False
+
+
+def test_selected_table_save_rejects_candidate_with_unsaved_reference(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    new_node = DeploymentNode("new_node", "New node", "node")
+    new_dependency = NodeDependency(
+        persisted.nodes[0].id, "new_node", "draft-only reference"
+    )
+    draft = replace(
+        persisted,
+        nodes=(*persisted.nodes, new_node),
+        node_dependencies=(*persisted.node_dependencies, new_dependency),
+    )
+
+    class RecordingWriter:
+        called = False
+
+        def save_table(self, table_name, data):
+            self.called = True
+
+    writer = RecordingWriter()
+    use_case = SaveRelationshipTablesUseCase(writer=writer)
+
+    with pytest.raises(InvalidPersistedDeploymentModelError, match="Invalid dependency"):
+        use_case.execute(
+            SaveRelationshipTablesRequest("node_dependencies", draft, persisted)
+        )
+
+    assert not writer.called
+
+
+@pytest.mark.parametrize(
+    ("table_name", "draft_change"),
+    [
+        (
+            "component_deployments",
+            "component",
+        ),
+        (
+            "manifestations",
+            "artifact",
+        ),
+    ],
+)
+def test_selected_table_save_rejects_unsaved_component_or_artifact_reference(
+    deployment_csvs: dict[str, Path], table_name: str, draft_change: str
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    if draft_change == "component":
+        added_component = DeploymentComponent(
+            "draft_component", "Draft component", "service", "test"
+        )
+        draft = replace(
+            persisted,
+            components=(*persisted.components, added_component),
+            component_deployments=(
+                *persisted.component_deployments,
+                ComponentDeployment(added_component.id, persisted.nodes[0].id),
+            ),
+        )
+    else:
+        added_artifact = DeploymentArtifact(
+            "draft_artifact", "Draft artifact", persisted.nodes[0].id
+        )
+        draft = replace(
+            persisted,
+            artifacts=(*persisted.artifacts, added_artifact),
+            manifestations=(
+                *persisted.manifestations,
+                Manifestation(added_artifact.id, persisted.components[0].id),
+            ),
+        )
+
+    class RecordingWriter:
+        called = False
+
+        def save_table(self, table_name, data):
+            self.called = True
+
+    writer = RecordingWriter()
+    use_case = SaveRelationshipTablesUseCase(writer=writer)
+    with pytest.raises(InvalidPersistedDeploymentModelError):
+        use_case.execute(SaveRelationshipTablesRequest(table_name, draft, persisted))
+    assert not writer.called
+
+
+@pytest.mark.parametrize("entity_type", ["component", "artifact"])
+def test_selected_table_delete_rejected_while_persisted_relationship_references_entity(
+    deployment_csvs: dict[str, Path], entity_type: str
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    if entity_type == "component":
+        component = persisted.components[0]
+        persisted = replace(
+            persisted,
+            component_deployments=(
+                *persisted.component_deployments,
+                ComponentDeployment(component.id, persisted.nodes[0].id),
+            ),
+        )
+        draft = replace(
+            persisted,
+            components=tuple(
+                item for item in persisted.components if item.id != component.id
+            ),
+            component_deployments=tuple(
+                item
+                for item in persisted.component_deployments
+                if item.component_id != component.id
+            ),
+            manifestations=tuple(
+                item
+                for item in persisted.manifestations
+                if item.component_id != component.id
+            ),
+            component_dependencies=tuple(
+                item
+                for item in persisted.component_dependencies
+                if component.id
+                not in (item.source_component_id, item.target_component_id)
+            ),
+        )
+        table_name = "components"
+    else:
+        artifact = persisted.artifacts[0]
+        component = persisted.components[0]
+        persisted = replace(
+            persisted,
+            manifestations=(Manifestation(artifact.id, component.id),),
+        )
+        draft = replace(
+            persisted,
+            artifacts=tuple(
+                item for item in persisted.artifacts if item.id != artifact.id
+            ),
+            manifestations=tuple(
+                item
+                for item in persisted.manifestations
+                if item.artifact_id != artifact.id
+            ),
+            node_dependencies=tuple(
+                item
+                for item in persisted.node_dependencies
+                if artifact.id not in (item.source_id, item.target_id)
+            ),
+        )
+        table_name = "artifacts"
+
+    class RecordingWriter:
+        called = False
+
+        def save_table(self, table_name, data):
+            self.called = True
+
+    writer = RecordingWriter()
+    use_case = SaveRelationshipTablesUseCase(writer=writer)
+    with pytest.raises(InvalidPersistedDeploymentModelError):
+        use_case.execute(SaveRelationshipTablesRequest(table_name, draft, persisted))
+    assert not writer.called
+
+
+def test_referenced_entity_first_save_order_updates_snapshot_and_preserves_other_tables(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    original_persisted = persisted
+    new_node = DeploymentNode("new_node", "New node", "node")
+    new_dependency = NodeDependency(
+        persisted.nodes[0].id, "new_node", "ordered save"
+    )
+    draft = replace(
+        persisted,
+        nodes=(*persisted.nodes, new_node),
+        node_dependencies=(*persisted.node_dependencies, new_dependency),
+    )
+
+    class RecordingWriter:
+        calls = []
+
+        def save_table(self, table_name, data):
+            self.calls.append((table_name, data))
+
+    writer = RecordingWriter()
+    use_case = SaveRelationshipTablesUseCase(writer=writer)
+    with pytest.raises(InvalidPersistedDeploymentModelError):
+        use_case.execute(
+            SaveRelationshipTablesRequest("node_dependencies", draft, persisted)
+        )
+
+    node_result = use_case.execute(
+        SaveRelationshipTablesRequest("nodes", draft, persisted)
+    )
+    assert [node.id for node in node_result.persisted_deployment_data.nodes][-1] == (
+        "new_node"
+    )
+    assert node_result.persisted_deployment_data.node_dependencies == (
+        original_persisted.node_dependencies
+    )
+    assert persisted == original_persisted
+
+    dependency_result = use_case.execute(
+        SaveRelationshipTablesRequest(
+            "node_dependencies", draft, node_result.persisted_deployment_data
+        )
+    )
+    assert dependency_result.persisted_deployment_data.node_dependencies[-1] == (
+        new_dependency
+    )
+    assert [name for name, _ in writer.calls] == ["nodes", "node_dependencies"]
+    assert writer.calls[0][1].node_dependencies == original_persisted.node_dependencies
+
+
+def test_deleting_referenced_node_is_rejected_until_dependent_table_is_saved(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    referenced_node_id = persisted.artifacts[0].deployed_to_node_id
+    deleted_node_ids = {referenced_node_id}
+    changed = True
+    while changed:
+        descendants = {
+            node.id
+            for node in persisted.nodes
+            if node.parent_node_id in deleted_node_ids
+        }
+        changed = not descendants.issubset(deleted_node_ids)
+        deleted_node_ids.update(descendants)
+    deleted_artifact_ids = {
+        artifact.id
+        for artifact in persisted.artifacts
+        if artifact.deployed_to_node_id in deleted_node_ids
+    }
+    draft = replace(
+        persisted,
+        nodes=tuple(node for node in persisted.nodes if node.id not in deleted_node_ids),
+        artifacts=tuple(
+            artifact
+            for artifact in persisted.artifacts
+            if artifact.id not in deleted_artifact_ids
+        ),
+        communication_paths=tuple(
+            path
+            for path in persisted.communication_paths
+            if not deleted_node_ids.intersection(
+                (path.source_node_id, path.target_node_id)
+            )
+        ),
+        node_dependencies=tuple(
+            dependency
+            for dependency in persisted.node_dependencies
+            if not (deleted_node_ids | deleted_artifact_ids).intersection(
+                (dependency.source_id, dependency.target_id)
+            )
+        ),
+        component_deployments=tuple(
+            placement
+            for placement in persisted.component_deployments
+            if placement.node_id not in deleted_node_ids
+        ),
+        manifestations=tuple(
+            relation
+            for relation in persisted.manifestations
+            if relation.artifact_id not in deleted_artifact_ids
+        ),
+    )
+
+    class RecordingWriter:
+        calls = []
+
+        def save_table(self, table_name, data):
+            self.calls.append(table_name)
+
+    writer = RecordingWriter()
+    use_case = SaveRelationshipTablesUseCase(writer=writer)
+    with pytest.raises(InvalidPersistedDeploymentModelError):
+        use_case.execute(SaveRelationshipTablesRequest("nodes", draft, persisted))
+
+    current = persisted
+    for table_name in (
+        "node_dependencies",
+        "manifestations",
+        "component_deployments",
+        "communication_paths",
+        "artifacts",
+    ):
+        if getattr(current, table_name) != getattr(draft, table_name):
+            result = use_case.execute(
+                SaveRelationshipTablesRequest(table_name, draft, current)
+            )
+            current = result.persisted_deployment_data
+    assert current.artifacts == draft.artifacts
+    nodes_result = use_case.execute(
+        SaveRelationshipTablesRequest(
+            "nodes", draft, current
+        )
+    )
+    assert not deleted_node_ids.intersection({
+        node.id for node in nodes_result.persisted_deployment_data.nodes
+    })
+    changed_tables = [
+        name
+        for name in (
+            "node_dependencies",
+            "manifestations",
+            "component_deployments",
+            "communication_paths",
+            "artifacts",
+        )
+        if getattr(persisted, name) != getattr(draft, name)
+    ]
+    assert writer.calls == [*changed_tables, "nodes"]
+
+
+def test_writer_failure_does_not_return_or_advance_persisted_snapshot(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    persisted = _reader(deployment_csvs).load()
+    draft = replace(persisted, nodes=(*persisted.nodes, DeploymentNode(
+        "new_node", "New node", "node"
+    )))
+
+    class FailingWriter:
+        def save_table(self, table_name, data):
+            raise OSError("disk unavailable")
+
+    use_case = SaveRelationshipTablesUseCase(writer=FailingWriter())
+    with pytest.raises(OSError, match="disk unavailable"):
+        use_case.execute(SaveRelationshipTablesRequest("nodes", draft, persisted))
+
+    assert persisted.nodes == _reader(deployment_csvs).load().nodes
 
 
 def test_generation_does_not_modify_source_csvs(
