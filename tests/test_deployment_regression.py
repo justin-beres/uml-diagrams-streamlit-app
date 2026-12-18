@@ -39,6 +39,9 @@ from uml_diagrams.diagrams.deployment.infrastructure.services.write_csv_files im
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_loader import (
     load_app_config,
 )
+from uml_diagrams.infrastructure.config.application_settings import (
+    load_application_settings,
+)
 from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
 )
@@ -644,9 +647,10 @@ def test_deployment_generation_returns_source_and_png_bytes(
 
 def test_deployment_configuration_resolves_repository_resources() -> None:
     config = load_app_config(REPOSITORY_ROOT)
+    settings = load_application_settings(project_root=REPOSITORY_ROOT)
 
     assert config.nodes_csv_path == REPOSITORY_ROOT / "data" / "deployment" / "nodes.csv"
-    assert config.jar_file == (
+    assert settings.plantuml.jar_path == (
         REPOSITORY_ROOT
         / "resources"
         / "plantuml"
@@ -658,9 +662,9 @@ def test_plantuml_renderer_returns_png_bytes() -> None:
     if shutil.which("java") is None:
         pytest.skip("Java is required for the PlantUML PNG renderer.")
 
-    config = load_app_config(REPOSITORY_ROOT)
+    settings = load_application_settings(project_root=REPOSITORY_ROOT)
     png_bytes = PlantUmlPngRenderer(
-        plantuml_jar_path=config.jar_file,
+        plantuml_jar_path=settings.plantuml.jar_path,
     ).render("@startuml\nAlice -> Bob: temporary verification\n@enduml\n")
 
     assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
@@ -679,11 +683,13 @@ def test_plantuml_renderer_returns_png_bytes() -> None:
 def test_actual_deployment_generation_returns_png_bytes(
     deployment_csvs: dict[str, Path],
 ) -> None:
-    config = load_app_config(REPOSITORY_ROOT)
+    settings = load_application_settings(project_root=REPOSITORY_ROOT)
     data = _reader(deployment_csvs).load()
     use_case = GenerateDeploymentDiagramUseCase(
         plantuml_generator=GenerateDeploymentPlantUmlService(),
-        renderer=PlantUmlPngRenderer(plantuml_jar_path=config.jar_file),
+        renderer=PlantUmlPngRenderer(
+            plantuml_jar_path=settings.plantuml.jar_path
+        ),
     )
 
     result = use_case.execute(DeploymentDiagramRequest(data))

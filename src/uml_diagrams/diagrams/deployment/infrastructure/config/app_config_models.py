@@ -18,6 +18,7 @@ from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diag
 @dataclass(frozen=True)
 class AppConfig:
     project_root: Path
+    data_directory: Path
 
     artifacts_csv_path: Path
     communication_csv_path: Path
@@ -35,5 +36,3 @@ class AppConfig:
     column_headers_manifestations: type[ManifestationsRawColumns]
     column_headers_node_dependencies: type[NodeDependenciesRawColumns]
     column_headers_component_dependencies: type[ComponentDependenciesRawColumns]
-
-    jar_file: Path

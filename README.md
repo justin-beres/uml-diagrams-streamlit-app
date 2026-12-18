@@ -18,6 +18,32 @@ The deployment renderer uses Java and the PlantUML JAR in
 `resources/plantuml/`. `packages.txt` declares the headless Java runtime for
 Streamlit Community Cloud.
 
+## Configuration and composition
+
+Application configuration is read from `config/config.json`. It contains the
+deployment and component `data_directory` values and the shared PlantUML
+`jar_file` value. Paths that are relative to the project root resolve against
+the repository root, regardless of the process working directory; absolute
+paths remain absolute. Configuration validation checks the JSON structure,
+required values, types, and path syntax. It does not load CSV rows or check that
+the data directories or PlantUML JAR already exist.
+
+Each unified composition operation parses the configuration file once into
+immutable typed `ApplicationSettings`, `PlantUmlSettings`, and the existing
+feature-specific settings. The central composition root creates one shared
+PlantUML renderer, passes the deployment and component settings and renderer to
+their respective feature composition functions, and assembles the typed
+application container. Feature composition constructs only its own adapters,
+use cases, and controllers. It does not reload configuration or execute those
+use cases. Future diagram capabilities should add typed feature settings to
+the application settings loader and receive those settings and shared technical
+dependencies through the central composition root.
+
+The standalone deployment launcher uses the same configuration loader and
+deployment composition function but does not construct component dependencies.
+It accepts deployment and PlantUML settings without requiring a component
+section. The unified application requires all three sections.
+
 ## Run the unified application
 
 ```powershell

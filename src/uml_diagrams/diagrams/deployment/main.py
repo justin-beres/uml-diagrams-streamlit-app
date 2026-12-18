@@ -11,9 +11,8 @@ from pathlib import Path
 
 from uml_diagrams.diagrams.deployment.gui.streamlit.app import run_app
 
-from uml_diagrams.diagrams.deployment.composition_root.compose_root_config import (
-    DeploymentRuntimeConfiguration,
-    load_runtime_config,
+from uml_diagrams.infrastructure.config.application_settings import (
+    load_application_settings,
 )
 from uml_diagrams.composition_root.compose_deployment import (
     compose_deployment,
@@ -24,21 +23,20 @@ from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
 
 
 def run_standalone_app(*, project_root: Path) -> None:
-    runtime: DeploymentRuntimeConfiguration = (
-        load_runtime_config(
-            project_root=project_root,
-        )
+    settings = load_application_settings(
+        project_root=project_root,
+        include_component=False,
     )
     renderer = PlantUmlPngRenderer(
-        plantuml_jar_path=runtime.app_config.jar_file,
+        plantuml_jar_path=settings.plantuml.jar_path,
     )
     dependencies = compose_deployment(
-        config=runtime.app_config,
+        config=settings.deployment,
         renderer=renderer,
     )
 
     run_app(
-        project_root=project_root,
+        project_root=settings.project_root,
         dependencies=dependencies,
         project_title=None,
         favicon_path_file=None,
