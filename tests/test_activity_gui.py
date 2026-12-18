@@ -260,6 +260,180 @@ def test_node_save_is_rejected_until_new_partition_is_persisted_first() -> None:
     ).read_text(encoding="utf-8")
 
 
+def test_new_nodes_must_be_saved_before_an_edge_referencing_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    render_calls = []
+    monkeypatch.setattr(
+        PlantUmlPngRenderer,
+        "render",
+        lambda self, source: render_calls.append(source),
+    )
+    app = _app()
+    hashes_before = _csv_hashes()
+    persisted_before = app.session_state[PERSISTED_KEY]
+    app.session_state["activity:activity_nodes:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "id": "draft-source",
+                "label": "Draft source action",
+                "node_kind": "action",
+                "partition_id": "service",
+            },
+            {
+                "id": "draft-target",
+                "label": "Draft target action",
+                "node_kind": "action",
+                "partition_id": "service",
+            },
+        ],
+        "deleted_rows": [],
+    }
+    app.session_state["activity:activity_edges:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "id": "draft-edge",
+                "source_node_id": "draft-source",
+                "target_node_id": "draft-target",
+                "guard": "",
+                "branch_order": 10,
+            }
+        ],
+        "deleted_rows": [],
+    }
+
+    _button(app, "activity:activity_edges:save").click().run()
+
+    assert not app.exception
+    assert _csv_hashes() == hashes_before
+    assert app.session_state[PERSISTED_KEY] is persisted_before
+    assert {"draft-source", "draft-target"}.issubset(
+        set(app.session_state[DRAFTS_KEY]["activity_nodes"]["id"])
+    )
+    assert "draft-edge" in app.session_state[DRAFTS_KEY]["activity_edges"]["id"].tolist()
+    displayed = "\n".join(str(item.value) for item in app.markdown)
+    assert "ACT-EDGE-SOURCE-REFERENCE" in displayed
+    assert "ACT-EDGE-TARGET-REFERENCE" in displayed
+    assert any("Save referenced records first" in item.value for item in app.error)
+
+    _button(app, "activity:activity_nodes:save").click().run()
+    assert not app.exception
+    after_nodes = _csv_hashes()
+    assert after_nodes["activity_nodes.csv"] != hashes_before["activity_nodes.csv"]
+    assert all(
+        after_nodes[name] == hashes_before[name]
+        for name in hashes_before
+        if name != "activity_nodes.csv"
+    )
+    assert {"draft-source", "draft-target"}.issubset(
+        {node.id for node in app.session_state[PERSISTED_KEY].nodes}
+    )
+    assert app.session_state[PERSISTED_KEY] is not persisted_before
+    assert "draft-edge" in app.session_state[DRAFTS_KEY]["activity_edges"]["id"].tolist()
+
+    _button(app, "activity:activity_edges:save").click().run()
+    assert not app.exception
+    after_edges = _csv_hashes()
+    assert after_edges["activity_edges.csv"] != after_nodes["activity_edges.csv"]
+    assert all(
+        after_edges[name] == after_nodes[name]
+        for name in after_nodes
+        if name != "activity_edges.csv"
+    )
+    assert "draft-edge" in {edge.id for edge in app.session_state[PERSISTED_KEY].edges}
+    assert app.session_state.get(PREVIEW_KEY) is None
+    assert render_calls == []
+
+
+def test_new_control_pair_nodes_must_be_saved_before_the_pair(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    render_calls = []
+    monkeypatch.setattr(
+        PlantUmlPngRenderer,
+        "render",
+        lambda self, source: render_calls.append(source),
+    )
+    app = _app()
+    hashes_before = _csv_hashes()
+    persisted_before = app.session_state[PERSISTED_KEY]
+    app.session_state["activity:activity_nodes:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "id": "draft-decision",
+                "label": "Draft decision",
+                "node_kind": "decision",
+                "partition_id": "service",
+            },
+            {
+                "id": "draft-merge",
+                "node_kind": "merge",
+                "partition_id": "service",
+            },
+        ],
+        "deleted_rows": [],
+    }
+    app.session_state["activity:control_node_pairs:editor"] = {
+        "edited_rows": {},
+        "added_rows": [
+            {
+                "id": "draft-decision-region",
+                "structure_kind": "decision_merge",
+                "opening_node_id": "draft-decision",
+                "closing_node_id": "draft-merge",
+            }
+        ],
+        "deleted_rows": [],
+    }
+
+    _button(app, "activity:control_node_pairs:save").click().run()
+
+    assert not app.exception
+    assert _csv_hashes() == hashes_before
+    assert app.session_state[PERSISTED_KEY] is persisted_before
+    assert {"draft-decision", "draft-merge"}.issubset(
+        set(app.session_state[DRAFTS_KEY]["activity_nodes"]["id"])
+    )
+    assert "draft-decision-region" in app.session_state[DRAFTS_KEY][
+        "control_node_pairs"
+    ]["id"].tolist()
+    displayed = "\n".join(str(item.value) for item in app.markdown)
+    assert "ACT-PAIR-REFERENCE" in displayed
+    assert any("Save referenced records first" in item.value for item in app.error)
+
+    _button(app, "activity:activity_nodes:save").click().run()
+    assert not app.exception
+    after_nodes = _csv_hashes()
+    assert after_nodes["activity_nodes.csv"] != hashes_before["activity_nodes.csv"]
+    assert all(
+        after_nodes[name] == hashes_before[name]
+        for name in hashes_before
+        if name != "activity_nodes.csv"
+    )
+    assert app.session_state[PERSISTED_KEY] is not persisted_before
+    assert "draft-decision-region" in app.session_state[DRAFTS_KEY][
+        "control_node_pairs"
+    ]["id"].tolist()
+
+    _button(app, "activity:control_node_pairs:save").click().run()
+    assert not app.exception
+    after_pairs = _csv_hashes()
+    assert after_pairs["control_node_pairs.csv"] != after_nodes["control_node_pairs.csv"]
+    assert all(
+        after_pairs[name] == after_nodes[name]
+        for name in after_nodes
+        if name != "control_node_pairs.csv"
+    )
+    assert "draft-decision-region" in {
+        pair.id for pair in app.session_state[PERSISTED_KEY].control_pairs
+    }
+    assert app.session_state.get(PREVIEW_KEY) is None
+    assert render_calls == []
+
+
 def test_writer_failure_preserves_current_draft_and_persisted_snapshot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -607,7 +781,11 @@ def test_failed_regeneration_keeps_previous_matching_preview(
         calls.append(source)
         if len(calls) == 1:
             return _png_bytes()
-        raise RuntimeError("renderer unavailable")
+        from uml_diagrams.application.ports.plantuml_renderer import (
+            PlantUmlRenderingError,
+        )
+
+        raise PlantUmlRenderingError("renderer unavailable")
 
     monkeypatch.setattr(PlantUmlPngRenderer, "render", renderer)
     app = _app()

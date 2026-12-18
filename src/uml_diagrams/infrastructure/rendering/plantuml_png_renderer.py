@@ -4,14 +4,13 @@ import tempfile
 import zlib
 from pathlib import Path
 
-from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRendererPort
+from uml_diagrams.application.ports.plantuml_renderer import (
+    PlantUmlRendererPort,
+    PlantUmlRenderingError,
+)
 
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-
-
-class PlantUmlRenderingError(RuntimeError):
-    """Raised when PlantUML cannot produce a valid PNG image."""
 
 
 class PlantUmlPngRenderer(PlantUmlRendererPort):
@@ -30,7 +29,7 @@ class PlantUmlPngRenderer(PlantUmlRendererPort):
         if not source.strip():
             raise PlantUmlRenderingError("PlantUML source is empty.")
         if not self._plantuml_jar_path.is_file():
-            raise FileNotFoundError(
+            raise PlantUmlRenderingError(
                 f"PlantUML JAR was not found: {self._plantuml_jar_path}"
             )
 

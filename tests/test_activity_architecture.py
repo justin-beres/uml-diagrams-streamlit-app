@@ -79,4 +79,3 @@ def test_activity_controller_and_generation_use_case_use_ports_not_adapters() ->
             for name in imports
         ), path
     assert "uml_diagrams.diagrams.activity.infrastructure" not in _imports(controller)
-

@@ -17,9 +17,10 @@ from uml_diagrams.diagrams.activity.application.services.plantuml_generator impo
 from uml_diagrams.diagrams.activity.application.use_cases.generate_activity_diagram_use_case import (
     GenerateActivityDiagramUseCase,
 )
+from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRenderingError
 from uml_diagrams.diagrams.activity.domain.entities import Activity, ActivityDiagram
-from uml_diagrams.diagrams.activity.domain.validation_errors import ActivityValidationError
 from uml_diagrams.diagrams.activity.domain.validation import validate_generation_readiness
+from uml_diagrams.diagrams.activity.domain.validation_errors import ActivityValidationError
 from uml_diagrams.diagrams.activity.infrastructure.persistence.csv_activity_reader import (
     ActivityCsvReader,
 )
@@ -113,12 +114,27 @@ def test_plantuml_compatibility_failure_is_distinct_and_structured() -> None:
 
 
 def test_renderer_failure_is_translated_with_original_cause() -> None:
-    failure = RuntimeError("renderer unavailable")
+    failure = PlantUmlRenderingError("renderer unavailable")
     renderer = RecordingRenderer(error=failure)
     use_case = GenerateActivityDiagramUseCase(ActivityPlantUmlSourceGenerator(), renderer)
     with pytest.raises(ActivityRenderingError, match="renderer unavailable") as error:
         use_case.execute(GenerateActivityDiagramRequest(_fixture_model()))
     assert error.value.__cause__ is failure
+    assert len(renderer.sources) == 1
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [TypeError("bad renderer result"), AttributeError("missing method")],
+)
+def test_unexpected_renderer_failure_is_not_translated(failure: Exception) -> None:
+    renderer = RecordingRenderer(error=failure)
+    use_case = GenerateActivityDiagramUseCase(ActivityPlantUmlSourceGenerator(), renderer)
+
+    with pytest.raises(type(failure)) as error:
+        use_case.execute(GenerateActivityDiagramRequest(_fixture_model()))
+
+    assert error.value is failure
     assert len(renderer.sources) == 1
 
 

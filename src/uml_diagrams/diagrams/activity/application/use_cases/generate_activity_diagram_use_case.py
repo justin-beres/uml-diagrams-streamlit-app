@@ -1,4 +1,7 @@
-from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRendererPort
+from uml_diagrams.application.ports.plantuml_renderer import (
+    PlantUmlRendererPort,
+    PlantUmlRenderingError,
+)
 from uml_diagrams.diagrams.activity.application.activity_dtos import (
     GenerateActivityDiagramRequest,
     GenerateActivityDiagramResult,
@@ -25,9 +28,7 @@ class GenerateActivityDiagramUseCase:
         source = self._source_generator.generate(request.model)
         try:
             png_bytes = self._renderer.render(source)
-        except Exception as exc:
-            # This boundary translates renderer-port failures while retaining
-            # the original cause for logs and diagnostics.
+        except PlantUmlRenderingError as exc:
             raise ActivityRenderingError(
                 f"Could not render the generated activity diagram: {exc}"
             ) from exc

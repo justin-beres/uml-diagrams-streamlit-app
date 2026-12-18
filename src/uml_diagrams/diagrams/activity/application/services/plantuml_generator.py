@@ -132,5 +132,3 @@ def _escape_action(value: str) -> str:
 
 def _escape_inline(value: str) -> str:
     return value.replace("\r\n", "\\n").replace("\r", "\\n").replace("\n", "\\n")
-
-

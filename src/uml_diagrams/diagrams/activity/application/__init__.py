@@ -1,2 +1,1 @@
 """Activity-specific application services."""
-

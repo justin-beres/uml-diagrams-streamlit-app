@@ -723,7 +723,7 @@ def test_renderer_reports_missing_jar_and_invalid_output(tmp_path: Path, monkeyp
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=tmp_path / "missing.jar",
     )
-    with pytest.raises(FileNotFoundError, match="PlantUML JAR"):
+    with pytest.raises(PlantUmlRenderingError, match="PlantUML JAR"):
         renderer.render("@startuml\n@enduml")
 
     jar = tmp_path / "plantuml.jar"

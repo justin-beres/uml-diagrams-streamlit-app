@@ -590,4 +590,3 @@ def test_unpaired_fork_is_persistence_valid_but_not_generation_ready() -> None:
     with pytest.raises(ActivityValidationError) as error:
         GENERATOR.generate(draft)
     assert any("ACT-GEN-FORK-UNPAIRED" == issue.rule_id for issue in error.value.issues)
-

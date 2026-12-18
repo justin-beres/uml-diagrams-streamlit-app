@@ -155,4 +155,3 @@ def test_invalid_enum_order_and_partition_references_are_rejected() -> None:
     assert {"ACT-PARTITION-REFERENCE", "ACT-EDGE-ORDER", "ACT-EDGE-SELF-LOOP"} <= {
         issue.rule_id for issue in error.value.issues
     }
-

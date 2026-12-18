@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from uml_diagrams.application.ports.plantuml_renderer import PlantUmlRenderingError
 from uml_diagrams.diagrams.activity.application.activity_dtos import (
     ActivityTableKind,
     GenerateActivityDiagramRequest,
@@ -244,7 +245,7 @@ def test_renderer_failure_through_controller_does_not_change_csv_files(
     data = _copy(FIXTURE, tmp_path / "data")
     controller = _controller(
         data,
-        RecordingRenderer(error=RuntimeError("simulated PlantUML failure")),
+        RecordingRenderer(error=PlantUmlRenderingError("simulated PlantUML failure")),
     )
     model = controller.load()
     before = _hashes(data)

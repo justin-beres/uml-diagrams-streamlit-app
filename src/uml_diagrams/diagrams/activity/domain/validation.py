@@ -389,5 +389,3 @@ def _issue(issues: list, rule: str, entity_type: str, entity_id: str | None,
         related_ids=related_ids,
         field=field,
     ))
-
-
