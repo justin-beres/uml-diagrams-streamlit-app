@@ -1,0 +1,39 @@
+@startuml
+title Selected-Table Save Workflow
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam activityBorderColor #46627F
+skinparam ArrowColor #46627F
+
+start
+:User selects Save Changes for one table;
+:Collect and map complete current draft;
+if (Draft passes persistence validation?) then (yes)
+  :Construct candidate persisted model\nwith selected table from draft;
+  if (Candidate references are valid?) then (yes)
+    :Write only selected CSV;
+    if (Write succeeds?) then (yes)
+      :Advance persisted snapshot;
+      :Preserve unselected drafts;
+      :Report selected table saved;
+      stop
+    else (no)
+      :Keep old persisted snapshot;
+      :Preserve drafts and report write failure;
+      stop
+    endif
+  else (no)
+    :Do not call writer;
+    :Keep snapshot and drafts;
+    :Show candidate integrity guidance;
+    stop
+  endif
+else (no)
+  :Do not call writer;
+  :Keep snapshot and drafts;
+  :Show draft validation feedback;
+  stop
+endif
+@enduml

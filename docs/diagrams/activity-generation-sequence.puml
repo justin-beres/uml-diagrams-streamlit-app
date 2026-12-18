@@ -1,0 +1,105 @@
+@startuml
+title Activity Diagram Generation
+autonumber
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontColor #243247
+skinparam sequenceMessageAlign center
+skinparam ArrowColor #46627F
+
+actor User
+participant "Activity page + mapper" as Page
+participant "ActivityController" as Controller
+participant "GenerateActivityDiagramUseCase" as UseCase
+participant "ActivityPlantUmlSourceGenerator" as Generator
+participant "validate_generation_readiness" as Readiness
+participant "validate_persistence_integrity" as Persistence
+participant "build_structured_activity" as StructuredFlow
+participant "validate_plantuml_compatibility" as Compatibility
+participant "PlantUmlPngRenderer\n(PlantUmlRendererPort implementation)" as Renderer
+participant "Java + PlantUML JAR" as Java
+
+User -> Page : Show Diagram
+Page -> Page : collect current editor values
+Page -> Page : activity_table_mapper maps to ActivityDiagram
+alt Presentation mapping fails
+  Page --> User : mapping feedback; no generation request
+else Mapping succeeds
+  Page -> Controller : generate(request)
+  Controller -> UseCase : execute(request)
+  UseCase -> Generator : generate(request.model)
+  Generator -> Readiness : validate_generation_readiness(model)
+  Readiness -> Persistence : validate_persistence_integrity(model)
+  alt Persistence integrity fails
+    Persistence --> Readiness : ActivityValidationError
+    Readiness --> Generator : ActivityValidationError
+    Generator --> UseCase : ActivityValidationError
+    UseCase --> Controller : validation exception
+    Controller --> Page : validation exception
+    Page --> User : validation feedback; do not render
+  else Persistence integrity passes
+    Persistence --> Readiness : integrity check passed
+    Readiness -> Readiness : check generation cardinality, final nodes, decision guards
+    alt Generation readiness rules fail
+      Readiness --> Generator : ActivityValidationError
+      Generator --> UseCase : ActivityValidationError
+      UseCase --> Controller : validation exception
+      Controller --> Page : validation exception
+      Page --> User : generation-readiness feedback; do not render
+    else Generation readiness rules pass
+      Readiness -> StructuredFlow : build_structured_activity(model, initial_id)
+      alt Structured flow is unsupported
+        StructuredFlow --> Readiness : ActivityValidationError
+        Readiness --> Generator : ActivityValidationError
+        Generator --> UseCase : ActivityValidationError
+        UseCase --> Controller : validation exception
+        Controller --> Page : validation exception
+        Page --> User : structured-flow feedback; do not render
+      else Structured flow is valid
+        StructuredFlow --> Readiness : graph is consumable
+        Readiness --> Generator : readiness passed
+        Generator -> Compatibility : validate_plantuml_compatibility(model)
+        alt PlantUML compatibility fails
+          Compatibility --> Generator : ActivityPlantUmlCompatibilityError
+          Generator --> UseCase : compatibility exception
+          UseCase --> Controller : compatibility exception
+          Controller --> Page : compatibility exception
+          Page --> User : compatibility feedback; do not render
+        else Compatible model
+          Compatibility --> Generator : compatible
+          Generator -> StructuredFlow : build_structured_activity(model, initial_id)
+          StructuredFlow --> Generator : structured activity for translation
+          Generator -> Generator : construct PlantUML source
+          Generator --> UseCase : PlantUML source
+          UseCase -> Renderer : render(source)
+          alt Expected renderer operational failure
+            Renderer --> UseCase : PlantUmlRenderingError
+            UseCase -> UseCase : translate to ActivityRenderingError\n(preserve cause)
+            UseCase --> Controller : ActivityRenderingError
+            Controller --> Page : expected rendering error
+            Page --> User : rendering feedback; no new result
+          else Rendering succeeds
+            Renderer -> Java : execute configured JAR with source
+            Java --> Renderer : PNG output
+            Renderer --> UseCase : PNG bytes
+            UseCase -> UseCase : build result from source + PNG bytes
+            UseCase --> Controller : generation result
+            Controller --> Page : generation result
+            Page -> Page : retain result and independent input snapshot
+            Page --> User : preview and matching downloads available
+          end
+        end
+      end
+    end
+  end
+end
+note over Page
+Presentation mapping uses activity_table_mapper.py.
+Generation uses current unsaved values; it does not read or write CSV files.
+The use case calls the source generator; the generator coordinates readiness,
+compatibility, structured-flow validation, and source construction.
+Only PlantUmlRenderingError becomes ActivityRenderingError; unexpected
+programming exceptions are not translated into expected renderer failures.
+end note
+@enduml
