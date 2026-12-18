@@ -7,6 +7,7 @@ import struct
 from tempfile import TemporaryDirectory
 from zlib import compress
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 import streamlit as st
@@ -19,6 +20,11 @@ from uml_diagrams.diagrams.deployment.interface_adapters.deployment_controller i
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _use_isolated_application_data(isolated_application_data, request) -> None:
+    request.module.APP_TEST_DATA = isolated_application_data
 
 
 def _png_chunk(kind: bytes, data: bytes) -> bytes:
@@ -76,10 +82,10 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
     )
     monkeypatch.setattr(st, "download_button", capture_download)
 
-    source_paths = sorted((REPOSITORY_ROOT / "data" / "deployment").glob("*.csv"))
+    source_paths = sorted(APP_TEST_DATA.deployment_directory.glob("*.csv"))
     before = {path.name: sha256(path.read_bytes()).digest() for path in source_paths}
     result_paths = sorted(
-        (REPOSITORY_ROOT / "data" / "deployment" / "results").iterdir()
+        (APP_TEST_DATA.deployment_directory / "results").iterdir()
     )
     results_before = {
         path.name: sha256(path.read_bytes()).digest() for path in result_paths
@@ -116,7 +122,7 @@ def test_preview_shows_download_and_does_not_write_source_csvs(
     assert after == before
     results_after = {
         path.name: sha256(path.read_bytes()).digest()
-        for path in (REPOSITORY_ROOT / "data" / "deployment" / "results").iterdir()
+        for path in (APP_TEST_DATA.deployment_directory / "results").iterdir()
     }
     assert results_after == results_before
 

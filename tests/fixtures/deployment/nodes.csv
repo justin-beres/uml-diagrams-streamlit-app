@@ -1,0 +1,7 @@
+id,name,kind,parent_node_id
+user_computer,Desktop or Mobile Device,device,
+web_browser,Web Browser,executionEnvironment,user_computer
+streamlit_host,Streamlit Community Cloud,node,
+streamlit_runtime,Streamlit Runtime,executionEnvironment,streamlit_host
+github_host,GitHub Host,node,
+firebase_auth_host,Firebase Authentication Service,node,

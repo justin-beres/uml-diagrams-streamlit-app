@@ -1,0 +1,5 @@
+id,required_assignment_id,provided_assignment_id,label
+ac_mobile_httpapi,cia_mobile_httpapi,cia_webserver_httpapi,
+ac_webapp_httpapi,cia_webapp_httpapi,cia_webserver_httpapi,
+ac_webserver_appapi,cia_webserver_appapi,cia_appserver_appapi,
+ac_appserver_dbaccess,cia_appserver_dbaccess,cia_rdb_dbaccess,

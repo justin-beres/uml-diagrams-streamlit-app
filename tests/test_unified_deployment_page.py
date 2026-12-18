@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 import streamlit as st
+import pytest
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
@@ -35,6 +36,11 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 UNIFIED_ENTRY = REPOSITORY_ROOT / "src" / "main" / "main.py"
 
 
+@pytest.fixture(autouse=True)
+def _use_isolated_application_data(isolated_application_data, request) -> None:
+    request.module.APP_TEST_DATA = isolated_application_data
+
+
 def _app() -> AppTest:
     return AppTest.from_file(str(UNIFIED_ENTRY), default_timeout=30).run()
 
@@ -46,7 +52,7 @@ def _button(app: AppTest, key: str):
 def _deployment_csv_hashes() -> dict[str, bytes]:
     return {
         path.name: sha256(path.read_bytes()).digest()
-        for path in (REPOSITORY_ROOT / "data" / "deployment").glob("*.csv")
+        for path in APP_TEST_DATA.deployment_directory.glob("*.csv")
     }
 
 

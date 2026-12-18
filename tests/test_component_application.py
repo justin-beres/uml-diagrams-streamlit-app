@@ -334,8 +334,13 @@ def test_config_loader_resolves_all_component_data_and_resource_paths() -> None:
     ).is_file()
 
 
-def test_csv_reader_loads_all_five_migrated_tables() -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+def test_csv_reader_loads_all_five_migrated_tables(
+    tmp_path: Path,
+    component_fixture_directory: Path,
+) -> None:
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     result = LoadComponentTablesUseCase(ComponentCsvReader(config)).execute()
     data = result.component_diagram_data
 
@@ -345,6 +350,15 @@ def test_csv_reader_loads_all_five_migrated_tables() -> None:
     assert len(data.assembly_connectors) == 4
     assert data.component_dependencies == ()
     assert data.components[0].package_name == "Client Applications"
+
+
+def test_component_regression_fixture_is_independent_of_application_data(
+    component_fixture_directory: Path,
+) -> None:
+    assert component_fixture_directory == (
+        REPOSITORY_ROOT / "tests" / "fixtures" / "component"
+    )
+    assert component_fixture_directory != REPOSITORY_ROOT / "data" / "component"
 
 
 def test_csv_reader_accepts_empty_optional_tables(tmp_path: Path) -> None:
@@ -633,8 +647,11 @@ def test_plantuml_escapes_untrusted_labels_and_source_identifiers() -> None:
 
 def test_generation_does_not_call_csv_persistence_or_modify_source_files(
     tmp_path: Path,
+    component_fixture_directory: Path,
 ) -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     paths = [
         config.components_csv_path,
         config.interfaces_csv_path,
@@ -663,8 +680,13 @@ def test_generation_does_not_call_csv_persistence_or_modify_source_files(
     or not (REPOSITORY_ROOT / "resources" / "plantuml" / "plantuml-mit-1.2026.10.jar").is_file(),
     reason="Java and the configured PlantUML JAR are required for PNG rendering.",
 )
-def test_actual_plantuml_png_rendering_returns_png_bytes() -> None:
-    config = load_component_config(project_root=REPOSITORY_ROOT)
+def test_actual_plantuml_png_rendering_returns_png_bytes(
+    tmp_path: Path,
+    component_fixture_directory: Path,
+) -> None:
+    data_directory = tmp_path / "data"
+    shutil.copytree(component_fixture_directory, data_directory)
+    config = config_for(tmp_path)
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=(
             REPOSITORY_ROOT

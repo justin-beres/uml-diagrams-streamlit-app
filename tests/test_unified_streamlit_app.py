@@ -159,7 +159,9 @@ def test_each_placeholder_page_renders_in_streamlit(
     assert message in app.info[0].value
 
 
-def test_unified_entry_point_runs_integrated_deployment_page() -> None:
+def test_unified_entry_point_runs_integrated_deployment_page(
+    isolated_application_data,
+) -> None:
     app = AppTest.from_file(
         str(REPOSITORY_ROOT / "src" / "main" / "main.py"),
         default_timeout=20,

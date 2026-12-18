@@ -26,7 +26,11 @@ from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 UNIFIED_ENTRY = REPOSITORY_ROOT / "src" / "main" / "main.py"
-COMPONENT_CSVS = tuple(sorted((REPOSITORY_ROOT / "data" / "component").glob("*.csv")))
+
+
+@pytest.fixture(autouse=True)
+def _use_isolated_application_data(isolated_application_data, request) -> None:
+    request.module.APP_TEST_DATA = isolated_application_data
 
 
 def _app() -> AppTest:
@@ -45,7 +49,10 @@ def _button(app: AppTest, key: str):
 
 
 def _csv_hashes() -> dict[str, bytes]:
-    return {path.name: sha256(path.read_bytes()).digest() for path in COMPONENT_CSVS}
+    return {
+        path.name: sha256(path.read_bytes()).digest()
+        for path in APP_TEST_DATA.component_directory.glob("*.csv")
+    }
 
 
 def _png_bytes() -> bytes:

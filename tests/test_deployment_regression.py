@@ -61,14 +61,30 @@ TABLE_FILENAMES = {
 
 
 @pytest.fixture
-def deployment_csvs(tmp_path: Path) -> dict[str, Path]:
+def deployment_csvs(
+    tmp_path: Path,
+    deployment_fixture_directory: Path,
+) -> dict[str, Path]:
     copied_paths: dict[str, Path] = {}
-    source_directory = REPOSITORY_ROOT / "data" / "deployment"
     for table_name, filename in TABLE_FILENAMES.items():
         destination = tmp_path / filename
-        shutil.copy2(source_directory / filename, destination)
+        shutil.copy2(deployment_fixture_directory / filename, destination)
         copied_paths[table_name] = destination
     return copied_paths
+
+
+def test_deployment_regression_fixture_is_independent_of_application_data(
+    deployment_fixture_directory: Path,
+    deployment_csvs: dict[str, Path],
+) -> None:
+    assert deployment_fixture_directory == (
+        REPOSITORY_ROOT / "tests" / "fixtures" / "deployment"
+    )
+    assert deployment_fixture_directory != REPOSITORY_ROOT / "data" / "deployment"
+    assert all(
+        path.parent != REPOSITORY_ROOT / "data" / "deployment"
+        for path in deployment_csvs.values()
+    )
 
 
 def _reader(paths: dict[str, Path]) -> DeploymentCsvReader:

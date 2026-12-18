@@ -146,3 +146,12 @@ validation, and preview/download flow.
 ```powershell
 python -m pytest
 ```
+
+Regression tests use deterministic datasets under `tests/fixtures/deployment/`
+and `tests/fixtures/component/`. These files are separate from the editable
+application source CSVs under `data/`. Persistence and Streamlit integration
+tests copy the fixture datasets into per-test temporary directories before
+loading or writing data, so changes to application diagrams do not change
+regression expectations or test inputs. New diagram capabilities should add
+small, semantically valid datasets under their own `tests/fixtures/<feature>/`
+directory and use temporary copies for any persistence tests.
