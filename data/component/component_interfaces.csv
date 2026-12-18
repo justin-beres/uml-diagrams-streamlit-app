@@ -1,0 +1,8 @@
+id,component_id,interface_id,direction
+cia_mobile_httpapi,MobileApp,IHttpApi,required
+cia_webserver_httpapi,WebServer,IHttpApi,provided
+cia_webapp_httpapi,WebApp,IHttpApi,required
+cia_webserver_appapi,WebServer,IAppApi,required
+cia_appserver_appapi,AppServer,IAppApi,provided
+cia_appserver_dbaccess,AppServer,IDbAccess,required
+cia_rdb_dbaccess,RDB,IDbAccess,provided

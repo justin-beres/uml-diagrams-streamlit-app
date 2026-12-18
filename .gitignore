@@ -40,3 +40,5 @@ build/
 # Credentials
 *service-account*.json
 *firebase-adminsdk*.json
+# Temporary component diagram verification output
+/.phase4b-visual-check/

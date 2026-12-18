@@ -1,1 +1,1 @@
-"""Experimental component diagram application code."""
+"""Component diagram application use cases and DTOs."""

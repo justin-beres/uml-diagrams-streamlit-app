@@ -1,1 +1,1 @@
-"""Experimental component diagram adapters."""
+"""Component diagram infrastructure adapters."""

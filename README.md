@@ -1,9 +1,8 @@
 # UML Diagram Streamlit App
 
 This repository contains one Streamlit application shell and independently
-reusable diagram packages. The unified app presents five pages. The deployment
-page uses the completed deployment implementation; the other pages remain
-placeholders.
+reusable diagram packages. The unified app presents five pages. Deployment and
+component diagrams are operational; the remaining three pages are placeholders.
 
 ## Environment setup
 
@@ -29,7 +28,8 @@ The left navigation contains:
 
 - **Deployment Diagram** — eight editable source tables, individual explicit
   saves, validation, and diagram preview/download.
-- **Component Diagram** — functionality under development.
+- **Component Diagram** — five editable source tables, explicit per-table
+  saves, semantic validation, and diagram preview/download.
 - **Activity Diagram** — functionality under development.
 - **Sequence Diagram** — functionality under development.
 - **Quality Attribute Utility Tree** — functionality under development.
@@ -40,6 +40,38 @@ Show Diagram uses the current drafts and does not save them. A preview is cleare
 with a message when its source tables change; an unchanged preview remains when
 you navigate away and return. Unsaved drafts are session data and do not survive
 a server restart.
+
+Component table drafts and generated previews follow the same session lifetime.
+Component saves write only the selected table and validate that replacing that
+table in the persisted model preserves referential integrity. Save referenced
+components or interfaces before saving rows that refer to them. Each CSV file
+replacement is atomic, but a set of related table saves is not a multi-file
+transaction. Concurrent sessions are not locked; a stale session can overwrite
+a table changed by another session.
+
+## Component diagram core
+
+The component application core can load, validate, save, generate PlantUML, and
+render PNG output independently of Streamlit. Its source tables are
+`components.csv`, `interfaces.csv`, `component_interfaces.csv`,
+`assembly_connectors.csv`, and `component_dependencies.csv` under
+`data/component/`. CSV saves are explicit and operate on one selected table.
+
+The current component model treats `package_name` as diagram/package grouping,
+not component containment. Assembly connectors represent simplified explicit
+interface-level wiring: they select one required assignment and one compatible
+provided assignment. This does not model full UML composite structure, ports,
+delegation connectors, component parts, or interface signatures. PlantUML draws
+separate assignment endpoints so a selected provider remains clear even when
+several components provide the same interface.
+
+The migrated example has five components, three interface definitions, seven
+distinct component-interface assignments, four explicit connections, and an
+empty component dependency table. The original repeated WebServer/IHttpApi
+provided row was confirmed as an exact duplicate and removed during migration.
+The previous component CLI, direct CSV readers, one-off PlantUML generator and
+writer, minimal PNG renderer, and copied financial parsing utility were
+replaced by the component application, CSV adapters, and configured renderer.
 
 ## Run the standalone deployment application
 

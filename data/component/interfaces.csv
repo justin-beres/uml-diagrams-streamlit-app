@@ -1,9 +1,4 @@
-type,id,name,link_id,relation
-interface,IHttpApi,HTTP API,MobileApp,required
-interface,IHttpApi,HTTP API,WebServer,provided
-interface,IHttpApi,HTTP API,WebApp,required
-interface,IHttpApi,HTTP API,WebServer,provided
-interface,IAppApi,Application API,WebServer,required
-interface,IAppApi,Application API,AppServer,provided
-interface,IDbAccess,Database Access,AppServer,required
-interface,IDbAccess,Database Access,RDB,provided
+id,name,description
+IHttpApi,HTTP API,
+IAppApi,Application API,
+IDbAccess,Database Access,

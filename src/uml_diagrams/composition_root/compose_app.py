@@ -2,6 +2,7 @@ from functools import partial
 from pathlib import Path
 
 from uml_diagrams.composition_root.app_container import ApplicationContainer
+from uml_diagrams.composition_root.compose_component import compose_component
 from uml_diagrams.composition_root.compose_deployment import compose_deployment
 from uml_diagrams.diagrams.deployment.composition_root.compose_root_config import (
     load_runtime_config,
@@ -13,6 +14,9 @@ from uml_diagrams.gui.streamlit.pages import (
     deployment_page,
     sequence_page,
     utility_tree_page,
+)
+from uml_diagrams.diagrams.component.infrastructure.config.component_config_loader import (
+    load_component_config,
 )
 
 
@@ -26,13 +30,21 @@ FAVICON_RELATIVE_PATH = Path(
 def compose_app(*, project_root: Path) -> ApplicationContainer:
     runtime = load_runtime_config(project_root=project_root)
     deployment = compose_deployment(config=runtime.app_config)
+    component_config = load_component_config(
+        project_root=project_root,
+        config_path=runtime.settings.config_path,
+    )
+    component = compose_component(config=component_config)
 
     page_renderers = {
         "deployment-diagram": partial(
             deployment_page.render,
             dependencies=deployment,
         ),
-        "component-diagram": component_page.render,
+        "component-diagram": partial(
+            component_page.render,
+            dependencies=component,
+        ),
         "activity-diagram": activity_page.render,
         "sequence-diagram": sequence_page.render,
         "quality-attribute-utility-tree": utility_tree_page.render,
@@ -46,4 +58,5 @@ def compose_app(*, project_root: Path) -> ApplicationContainer:
     return ApplicationContainer(
         streamlit_app=streamlit_app,
         deployment=deployment,
+        component=component,
     )
