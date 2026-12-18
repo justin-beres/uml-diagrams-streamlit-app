@@ -8,6 +8,7 @@ import streamlit as st
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
     COMPONENT_TABLE_COLUMNS,
 )
+from uml_diagrams.gui.streamlit.shared import render_data_editor
 
 
 TABLE_SPECS = (
@@ -28,12 +29,9 @@ def render_tables_screen(
 
     for table_name, title in TABLE_SPECS:
         with st.expander(title, expanded=False):
-            edited_tables[table_name] = st.data_editor(
+            edited_tables[table_name] = render_data_editor(
                 drafts[table_name],
                 key=f"component:{table_name}:editor",
-                num_rows="dynamic",
-                width="stretch",
-                hide_index=True,
                 column_config=_column_config(table_name),
             )
             if st.button(

@@ -129,19 +129,6 @@ def component_data_from_tables(
     )
 
 
-def copy_tables(tables: Mapping[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    return {name: frame.copy(deep=True) for name, frame in tables.items()}
-
-
-def tables_equal(
-    left: Mapping[str, pd.DataFrame],
-    right: Mapping[str, pd.DataFrame],
-) -> bool:
-    return left.keys() == right.keys() and all(
-        left[name].equals(right[name]) for name in left
-    )
-
-
 def _records(tables: Mapping[str, pd.DataFrame], table_name: str) -> list[dict]:
     frame = tables[table_name]
     return [row for row in frame.to_dict(orient="records") if not _empty_row(row)]

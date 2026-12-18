@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import pandas as pd
 import streamlit as st
 
 from uml_diagrams.composition_root.app_container import ComponentDependencies
@@ -14,12 +13,18 @@ from uml_diagrams.diagrams.component.application.validation import (
 )
 from uml_diagrams.diagrams.component.gui.streamlit.component_table_mapper import (
     component_data_from_tables,
-    copy_tables,
-    tables_equal,
     tables_from_component_data,
 )
 from uml_diagrams.diagrams.component.gui.streamlit.render_tables_screen import (
     render_tables_screen,
+)
+from uml_diagrams.gui.streamlit.shared import (
+    copy_table_collection,
+    initialize_table_drafts,
+    render_diagram_preview,
+    render_stale_preview_warning,
+    store_table_drafts,
+    table_collections_equal,
 )
 
 
@@ -38,27 +43,28 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
                 dependencies.load_tables_controller.execute().component_diagram_data
             )
         persisted: ComponentDiagramData = st.session_state[PERSISTED_KEY]
-        if DRAFTS_KEY not in st.session_state:
-            st.session_state[DRAFTS_KEY] = tables_from_component_data(persisted)
+        drafts = initialize_table_drafts(
+            st.session_state,
+            DRAFTS_KEY,
+            lambda: tables_from_component_data(persisted),
+        )
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         st.error(f"Could not load component source tables: {exc}")
         return
 
-    drafts: dict[str, pd.DataFrame] = st.session_state[DRAFTS_KEY]
     edited_tables, save_requests = render_tables_screen(drafts)
-    st.session_state[DRAFTS_KEY] = copy_tables(edited_tables)
+    store_table_drafts(st.session_state, DRAFTS_KEY, edited_tables)
 
     preview = st.session_state.get(PREVIEW_KEY)
-    if preview is not None and not tables_equal(edited_tables, preview["tables"]):
+    if preview is not None and not table_collections_equal(
+        edited_tables, preview["tables"]
+    ):
         st.session_state[PREVIEW_KEY] = None
         st.session_state[PREVIEW_STALE_KEY] = True
         preview = None
 
     if st.session_state.get(PREVIEW_STALE_KEY, False):
-        st.warning(
-            "The previous preview was cleared because component table data "
-            "changed. Generate a new diagram to preview the current edits."
-        )
+        render_stale_preview_warning("component")
 
     for table_name in save_requests:
         try:
@@ -95,7 +101,7 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
                 raise RuntimeError("The generated PNG is empty.")
             st.session_state[PREVIEW_KEY] = {
                 "png": result.png_bytes,
-                "tables": copy_tables(edited_tables),
+                "tables": copy_table_collection(edited_tables),
                 "plantuml_source": result.plantuml_source,
             }
             st.session_state[PREVIEW_STALE_KEY] = False
@@ -105,19 +111,11 @@ def render_component_page(dependencies: ComponentDependencies) -> None:
             st.error(f"Could not generate the component diagram: {exc}")
 
     if preview is not None:
-        png_bytes = preview["png"]
-        st.image(png_bytes)
-        st.download_button(
-            label="Download Diagram",
-            data=png_bytes,
-            file_name="component-diagram.png",
-            mime="image/png",
-            key="component:download-diagram",
-        )
-        st.download_button(
-            label="Download PlantUML",
-            data=preview["plantuml_source"].encode("utf-8"),
-            file_name="component-diagram.puml",
-            mime="text/plain",
-            key="component:download-plantuml",
+        render_diagram_preview(
+            png_bytes=preview["png"],
+            plantuml_source=preview["plantuml_source"],
+            png_filename="component-diagram.png",
+            plantuml_filename="component-diagram.puml",
+            png_widget_key="component:download-diagram",
+            plantuml_widget_key="component:download-plantuml",
         )

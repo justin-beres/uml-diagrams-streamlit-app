@@ -20,6 +20,14 @@ from uml_diagrams.diagrams.deployment.gui.streamlit.render_tables_screen import 
 from uml_diagrams.diagrams.deployment.interface_adapters.deployment_table_mapper import (
     deployment_data_from_edited_tables,
 )
+from uml_diagrams.gui.streamlit.shared import (
+    copy_table_collection,
+    get_table_drafts,
+    render_diagram_preview,
+    render_stale_preview_warning,
+    store_table_drafts,
+    table_collections_equal,
+)
 
 
 PERSISTED_DATA_KEY = "deployment:persisted"
@@ -41,7 +49,9 @@ def render_deployment_page(
             dependencies.load_tables_controller.run_load_tables_use_case()
         )
     source_data: DeploymentData = st.session_state[PERSISTED_DATA_KEY]
-    drafts: Mapping[str, pd.DataFrame] = st.session_state.get(DRAFTS_KEY, {})
+    drafts: Mapping[str, pd.DataFrame] = get_table_drafts(
+        st.session_state, DRAFTS_KEY
+    )
 
     edited_tables, save_requests = render_tables_screen(
         config=dependencies.config,
@@ -49,7 +59,7 @@ def render_deployment_page(
         project_title=project_title,
         drafts=drafts,
     )
-    st.session_state[DRAFTS_KEY] = _copy_tables(edited_tables)
+    store_table_drafts(st.session_state, DRAFTS_KEY, edited_tables)
 
     csv_paths_by_table = {
         "nodes": dependencies.config.nodes_csv_path,
@@ -97,16 +107,15 @@ def render_deployment_page(
             )
 
     preview = st.session_state.get(PREVIEW_KEY)
-    if preview is not None and not _tables_equal(edited_tables, preview["tables"]):
+    if preview is not None and not table_collections_equal(
+        edited_tables, preview["tables"]
+    ):
         st.session_state[PREVIEW_KEY] = None
         st.session_state[PREVIEW_STALE_KEY] = True
         preview = None
 
     if st.session_state.get(PREVIEW_STALE_KEY, False):
-        st.warning(
-            "The previous preview was cleared because deployment table data "
-            "changed. Generate a new diagram to preview the current edits."
-        )
+        render_stale_preview_warning("deployment")
 
     if st.button("Show Diagram", key="deployment:show-diagram"):
         try:
@@ -119,7 +128,7 @@ def render_deployment_page(
             st.session_state[PREVIEW_KEY] = {
                 "png": png_bytes,
                 "plantuml_source": result.plan_uml_script,
-                "tables": _copy_tables(edited_tables),
+                "tables": copy_table_collection(edited_tables),
             }
             st.session_state[PREVIEW_STALE_KEY] = False
             preview = st.session_state[PREVIEW_KEY]
@@ -128,32 +137,11 @@ def render_deployment_page(
             st.error(f"Could not generate the deployment diagram: {exc}")
 
     if preview is not None:
-        png_bytes = preview["png"]
-        st.image(png_bytes)
-        st.download_button(
-            label="Download Diagram",
-            data=png_bytes,
-            file_name="deployment-diagram.png",
-            mime="image/png",
-            key="deployment:download-diagram",
+        render_diagram_preview(
+            png_bytes=preview["png"],
+            plantuml_source=preview["plantuml_source"],
+            png_filename="deployment-diagram.png",
+            plantuml_filename="deployment-diagram.puml",
+            png_widget_key="deployment:download-diagram",
+            plantuml_widget_key="deployment:download-plantuml",
         )
-        st.download_button(
-            label="Download PlantUML",
-            data=preview["plantuml_source"].encode("utf-8"),
-            file_name="deployment-diagram.puml",
-            mime="text/plain",
-            key="deployment:download-plantuml",
-        )
-
-
-def _copy_tables(tables: Mapping[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    return {name: frame.copy(deep=True) for name, frame in tables.items()}
-
-
-def _tables_equal(
-    current: Mapping[str, pd.DataFrame],
-    snapshot: Mapping[str, pd.DataFrame],
-) -> bool:
-    return current.keys() == snapshot.keys() and all(
-        current[name].equals(snapshot[name]) for name in current
-    )
