@@ -381,6 +381,30 @@ def test_csv_reader_rejects_missing_file_header_and_malformed_record(tmp_path: P
         ComponentCsvReader(config).load()
 
 
+def test_component_reader_requires_exact_order_and_rejects_long_rows_but_skips_blank(
+    tmp_path: Path,
+) -> None:
+    config = config_for(tmp_path)
+    write_sample_tables(config, ComponentDiagramData(components=(Component("one", "One"),)))
+
+    config.components_csv_path.write_text(
+        "name,id,package_name\nOne,one,\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="expected CSV header"):
+        ComponentCsvReader(config).load()
+
+    config.components_csv_path.write_text(
+        "id,name,package_name\none,One,,extra\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="more fields"):
+        ComponentCsvReader(config).load()
+
+    config.components_csv_path.write_text(
+        "id,name,package_name\n,, \none,One,\n", encoding="utf-8"
+    )
+    assert ComponentCsvReader(config).load().components == (Component("one", "One"),)
+
+
 @pytest.mark.parametrize(
     ("table_name", "header", "row", "message"),
     (

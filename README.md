@@ -58,8 +58,11 @@ Deployment integrity checks are relative to the persisted snapshot loaded for
 that Streamlit session. Changes made to CSV files outside the session can make
 that snapshot stale, and concurrent sessions can overwrite each other's table
 updates (last writer wins). Independent table saves do not form a multi-file
-transaction. Deployment's CSV writer is not yet atomic; atomic deployment file
-replacement is deferred to Phase 5D.
+transaction. Both deployment and component CSV adapters now use shared
+low-level CSV file utilities and atomically replace the selected CSV file.
+Atomic replacement does not provide cross-session locking, optimistic
+concurrency, external-change detection, multi-file transactions, or guaranteed
+crash durability across filesystems.
 
 Both diagram pages retain the PlantUML source and PNG bytes in the current
 session preview. **Download Diagram** saves a PNG and **Download PlantUML** saves

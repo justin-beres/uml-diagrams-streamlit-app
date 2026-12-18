@@ -2,9 +2,6 @@
 
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Iterable
-
-import pandas as pd
 
 from uml_diagrams.diagrams.deployment.application.deployment_diagram_dtos import DeploymentData
 from uml_diagrams.diagrams.deployment.application.tables.deployment_relationship_table_ports import (
@@ -20,6 +17,7 @@ from uml_diagrams.diagrams.deployment.infrastructure.persistence.deployment_diag
     NodeDependenciesRawColumns,
     NodesRawColumns,
 )
+from uml_diagrams.infrastructure.persistence.csv_files import write_csv_atomically
 
 
 class DeploymentCsvWriter(RelationshipTablesWriterPort):
@@ -87,14 +85,8 @@ class DeploymentCsvWriter(RelationshipTablesWriterPort):
             raise ValueError(f"Unknown deployment table: {table_name!r}.")
 
         path, rows, columns = tables[table_name]
-        _dataframe(rows, columns).to_csv(path, index=False)
-
-
-def _dataframe(
-        rows: Iterable[Any],
-        columns: tuple[str, ...],
-) -> pd.DataFrame:
-    return pd.DataFrame.from_records(
-        [asdict(row) for row in rows],
-        columns=columns,
-    )
+        write_csv_atomically(
+            path,
+            columns,
+            (asdict(row) for row in rows),
+        )

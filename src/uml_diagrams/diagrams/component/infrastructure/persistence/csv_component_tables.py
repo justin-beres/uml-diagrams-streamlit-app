@@ -1,6 +1,3 @@
-import csv
-import os
-import tempfile
 from pathlib import Path
 
 from uml_diagrams.diagrams.component.application.dtos import ComponentDiagramData
@@ -18,6 +15,13 @@ from uml_diagrams.diagrams.component.infrastructure.config.component_config impo
 )
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
     COMPONENT_TABLE_COLUMNS,
+)
+from uml_diagrams.infrastructure.persistence.csv_files import (
+    CsvBlankRowPolicy,
+    CsvHeaderPolicy,
+    CsvRowWidthPolicy,
+    read_csv_rows,
+    write_csv_atomically,
 )
 
 
@@ -113,34 +117,21 @@ class ComponentCsvReader:
     ) -> list[tuple[Path, int, dict[str, str]]]:
         path = self._path_for(table_name)
         expected_columns = COMPONENT_TABLE_COLUMNS[table_name]
-        if not path.is_file():
-            raise FileNotFoundError(f"Component source CSV not found: {path}")
         try:
-            with path.open("r", encoding="utf-8-sig", newline="") as source:
-                reader = csv.DictReader(source)
-                if tuple(reader.fieldnames or ()) != expected_columns:
-                    raise ValueError(
-                        f"{path}: expected CSV header {expected_columns!r}; "
-                        f"got {tuple(reader.fieldnames or ())!r}."
-                    )
-                rows = []
-                for line_number, row in enumerate(reader, start=2):
-                    if None in row:
-                        raise ValueError(
-                            f"{path}:{line_number}: row has more fields than "
-                            "the header."
-                        )
-                    if any(value is None for value in row.values()):
-                        raise ValueError(
-                            f"{path}:{line_number}: row has fewer fields than "
-                            "the header."
-                        )
-                    if not any((value or "").strip() for value in row.values()):
-                        continue
-                    rows.append((path, line_number, row))
-                return rows
+            records = read_csv_rows(
+                path,
+                expected_columns,
+                header_policy=CsvHeaderPolicy.EXACT_ORDERED,
+                row_width_policy=CsvRowWidthPolicy.REJECT,
+                blank_row_policy=CsvBlankRowPolicy.SKIP,
+            )
         except PermissionError as exc:
             raise PermissionError(f"Cannot read component source CSV {path}.") from exc
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(
+                f"Component source CSV not found: {path}"
+            ) from exc
+        return [(path, record.line_number, record.values) for record in records]
 
     def _path_for(self, table_name: str) -> Path:
         return _path_for(self._config, table_name)
@@ -153,32 +144,14 @@ class ComponentCsvWriter:
     def save_table(self, table_name: str, data: ComponentDiagramData) -> None:
         rows = _table_rows(table_name, data)
         path = _path_for(self._config, table_name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary_path: Path | None = None
         try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                newline="",
-                prefix=f".{path.stem}-",
-                suffix=".tmp",
-                dir=path.parent,
-                delete=False,
-            ) as target:
-                temporary_path = Path(target.name)
-                writer = csv.DictWriter(
-                    target,
-                    fieldnames=COMPONENT_TABLE_COLUMNS[table_name],
-                    lineterminator="\n",
-                )
-                writer.writeheader()
-                writer.writerows(rows)
-            os.replace(temporary_path, path)
+            write_csv_atomically(
+                path,
+                COMPONENT_TABLE_COLUMNS[table_name],
+                rows,
+            )
         except PermissionError as exc:
             raise PermissionError(f"Cannot write component source CSV {path}.") from exc
-        finally:
-            if temporary_path is not None:
-                temporary_path.unlink(missing_ok=True)
 
 
 def _table_rows(table_name: str, data: ComponentDiagramData) -> list[dict[str, str]]:

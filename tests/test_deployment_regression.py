@@ -34,6 +34,7 @@ from uml_diagrams.diagrams.deployment.application.tables.save_relationship_table
     SaveRelationshipTablesUseCase,
 )
 from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files import DeploymentCsvReader
+from uml_diagrams.diagrams.deployment.infrastructure.services.read_csv_files import _rows
 from uml_diagrams.diagrams.deployment.infrastructure.services.write_csv_files import DeploymentCsvWriter
 from uml_diagrams.diagrams.deployment.infrastructure.config.app_config_loader import (
     load_app_config,
@@ -201,6 +202,38 @@ def test_csv_writer_saves_only_the_selected_table(
         if table_name != "nodes"
     }
     assert "extra_node" in {node.id for node in _reader(deployment_csvs).load().nodes}
+
+
+def test_deployment_csv_round_trip_preserves_all_eight_tables(
+    deployment_csvs: dict[str, Path],
+) -> None:
+    data = _reader(deployment_csvs).load()
+    writer = _writer(deployment_csvs)
+
+    for table_name in TABLE_FILENAMES:
+        writer.save_table(table_name, data)
+
+    assert _reader(deployment_csvs).load() == data
+
+
+def test_deployment_reader_preserves_permissive_header_and_row_policies(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "deployment-extra-columns.csv"
+    path.write_text(
+        "extra,parent_node_id,kind,name,id\n"
+        "ignored,,device,Device,device_one\n"
+        "ignored,,device,Device two,device_two,extra-value\n"
+        "ignored,,device,Device three\n",
+        encoding="utf-8",
+    )
+
+    records = _rows(path, {"id", "name", "kind", "parent_node_id"})
+
+    assert records[0]["id"] == "device_one"
+    assert records[1]["id"] == "device_two"
+    assert records[2]["id"] is None
+    assert records[0]["parent_node_id"] == ""
 
 
 def test_save_use_case_rejects_invalid_data_before_writing(
