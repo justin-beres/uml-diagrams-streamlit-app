@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from uml_diagrams.diagrams.activity.infrastructure.config.activity_config import (
+    ActivityConfig,
+)
 from uml_diagrams.diagrams.component.infrastructure.config.component_config import (
     ComponentConfig,
 )
@@ -34,6 +37,8 @@ class ApplicationSettings:
     deployment: AppConfig
     # Optional to retain the supported deployment-only standalone setup.
     component: ComponentConfig | None
+    # Optional so deployment-only callers can exclude activity configuration.
+    activity: ActivityConfig | None
 
 
 def load_application_settings(
@@ -41,15 +46,16 @@ def load_application_settings(
     project_root: Path,
     config_path: Path | None = None,
     include_component: bool = True,
+    include_activity: bool = True,
 ) -> ApplicationSettings:
     """Parse and validate config.json once, then resolve typed feature settings.
 
     The PlantUML JAR and data directories are configuration paths. Their
     runtime availability is checked by the operation that uses them, not here.
-    A missing component section is permitted for the standalone deployment
-    launcher; unified composition requires it separately. Deployment-only
-    callers can set include_component=False to ignore component configuration,
-    matching the historical standalone configuration contract.
+    Missing optional feature sections are represented as None and required by
+    the corresponding composition operation. Deployment-only callers can set
+    include_component=False and include_activity=False to ignore those sections,
+    preserving the standalone deployment configuration contract.
     """
     root = project_root.resolve()
     try:
@@ -90,6 +96,15 @@ def load_application_settings(
         raise ApplicationConfigurationError(
             "Configuration section 'component' must be an object."
         )
+    activity_raw = raw.get("activity") if include_activity else None
+    if (
+        include_activity
+        and activity_raw is not None
+        and not isinstance(activity_raw, dict)
+    ):
+        raise ApplicationConfigurationError(
+            "Configuration section 'activity' must be an object."
+        )
 
     deployment_directory = _resolve_configured_path(
         root,
@@ -113,12 +128,23 @@ def load_application_settings(
         )
         component_config = _build_component_config(root, component_directory)
 
+    activity_config = None
+    if activity_raw is not None:
+        activity_directory = _resolve_configured_path(
+            root,
+            activity_raw,
+            "data_directory",
+            "activity",
+        )
+        activity_config = ActivityConfig(data_directory=activity_directory)
+
     return ApplicationSettings(
         project_root=root,
         config_path=resolved_config_path,
         plantuml=PlantUmlSettings(jar_path=jar_path),
         deployment=_build_deployment_config(root, deployment_directory),
         component=component_config,
+        activity=activity_config,
     )
 
 

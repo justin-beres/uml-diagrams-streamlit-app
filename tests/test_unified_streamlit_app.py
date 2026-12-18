@@ -23,7 +23,6 @@ from uml_diagrams.infrastructure.rendering.plantuml_png_renderer import (
     PlantUmlPngRenderer,
 )
 from uml_diagrams.gui.streamlit.pages import (
-    activity_page,
     component_page,
     deployment_page,
     sequence_page,
@@ -132,7 +131,6 @@ def test_router_registers_five_stable_pages_and_defaults_to_deployment(
 @pytest.mark.parametrize(
     ("render", "title", "message"),
     (
-        (activity_page.render, "Activity Diagram", "under development"),
         (sequence_page.render, "Sequence Diagram", "under development"),
         (
             utility_tree_page.render,

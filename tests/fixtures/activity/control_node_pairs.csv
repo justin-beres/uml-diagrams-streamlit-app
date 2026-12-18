@@ -1,0 +1,3 @@
+id,structure_kind,opening_node_id,closing_node_id
+decision-region,decision_merge,valid,merge
+parallel-region,fork_join,parallel,join

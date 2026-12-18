@@ -18,4 +18,5 @@ def load_app_config(
         project_root=project_root,
         config_path=config_path,
         include_component=False,
+        include_activity=False,
     ).deployment

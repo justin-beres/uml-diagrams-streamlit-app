@@ -47,7 +47,7 @@ def test_renderer_rejects_empty_source_and_missing_jar(tmp_path: Path) -> None:
     renderer = PlantUmlPngRenderer(plantuml_jar_path=tmp_path / "missing.jar")
     with pytest.raises(PlantUmlRenderingError, match="source is empty"):
         renderer.render(" \n")
-    with pytest.raises(FileNotFoundError, match="PlantUML JAR"):
+    with pytest.raises(PlantUmlRenderingError, match="PlantUML JAR"):
         renderer.render("@startuml\n@enduml")
 
 

@@ -1,0 +1,4 @@
+id,name,display_order
+user,User,10
+application,Streamlit Application,20
+firebase,Firebase Authentication,30

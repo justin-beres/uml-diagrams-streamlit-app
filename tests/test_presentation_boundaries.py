@@ -9,6 +9,12 @@ from uml_diagrams.diagrams.component.gui.streamlit.table_definitions import (
 from uml_diagrams.diagrams.component.infrastructure.persistence.csv_schemas import (
     COMPONENT_TABLE_COLUMNS as COMPONENT_CSV_COLUMNS,
 )
+from uml_diagrams.diagrams.activity.gui.streamlit.table_definitions import (
+    ACTIVITY_TABLE_COLUMNS as ACTIVITY_PRESENTATION_COLUMNS,
+)
+from uml_diagrams.diagrams.activity.infrastructure.persistence.csv_schemas import (
+    ACTIVITY_TABLE_COLUMNS as ACTIVITY_CSV_COLUMNS,
+)
 from uml_diagrams.diagrams.deployment.gui.streamlit.table_definitions import (
     ArtifactsTableColumns,
     CommunicationPathsTableColumns,
@@ -38,6 +44,7 @@ def test_feature_presentation_modules_do_not_import_infrastructure() -> None:
     presentation_roots = (
         ROOT / "src/uml_diagrams/diagrams/deployment/gui",
         ROOT / "src/uml_diagrams/diagrams/component/gui",
+        ROOT / "src/uml_diagrams/diagrams/activity/gui",
     )
     offenders: list[str] = []
     for presentation_root in presentation_roots:
@@ -59,6 +66,11 @@ def test_feature_presentation_modules_do_not_import_infrastructure() -> None:
 
 def test_presentation_columns_match_existing_persistence_headers() -> None:
     assert COMPONENT_PRESENTATION_COLUMNS == COMPONENT_CSV_COLUMNS
+    assert {
+        next(kind for kind in ACTIVITY_CSV_COLUMNS if kind.value == table):
+        columns
+        for table, columns in ACTIVITY_PRESENTATION_COLUMNS.items()
+    } == ACTIVITY_CSV_COLUMNS
     for presentation, persistence in (
         (ArtifactsTableColumns, ArtifactsRawColumns),
         (CommunicationPathsTableColumns, CommunicationPathsRawColumns),

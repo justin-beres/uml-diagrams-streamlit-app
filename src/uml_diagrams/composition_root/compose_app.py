@@ -2,6 +2,7 @@ from functools import partial
 from pathlib import Path
 
 from uml_diagrams.composition_root.app_container import ApplicationContainer
+from uml_diagrams.composition_root.compose_activity import compose_activity
 from uml_diagrams.composition_root.compose_component import compose_component
 from uml_diagrams.composition_root.compose_deployment import compose_deployment
 from uml_diagrams.infrastructure.config.application_settings import (
@@ -41,6 +42,10 @@ def compose_app(
         raise ApplicationConfigurationError(
             "Configuration section 'component' is required for the unified application."
         )
+    if settings.activity is None:
+        raise ApplicationConfigurationError(
+            "Configuration section 'activity' is required for the unified application."
+        )
     renderer = PlantUmlPngRenderer(
         plantuml_jar_path=settings.plantuml.jar_path,
     )
@@ -49,6 +54,7 @@ def compose_app(
         renderer=renderer,
     )
     component = compose_component(config=settings.component, renderer=renderer)
+    activity = compose_activity(config=settings.activity, renderer=renderer)
 
     page_renderers = {
         "deployment-diagram": partial(
@@ -59,7 +65,10 @@ def compose_app(
             component_page.render,
             dependencies=component,
         ),
-        "activity-diagram": activity_page.render,
+        "activity-diagram": partial(
+            activity_page.render,
+            controller=activity.activity_controller,
+        ),
         "sequence-diagram": sequence_page.render,
         "quality-attribute-utility-tree": utility_tree_page.render,
     }
@@ -73,4 +82,5 @@ def compose_app(
         streamlit_app=streamlit_app,
         deployment=deployment,
         component=component,
+        activity=activity,
     )

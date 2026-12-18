@@ -1,0 +1,13 @@
+id,source_node_id,target_node_id,guard,branch_order
+e01,start,receive,,10
+e02,receive,parallel,,10
+e03,parallel,validate,,10
+e04,parallel,write_audit,,30
+e05,validate,valid,,10
+e06,valid,accept,valid request,10
+e07,valid,reject,else,20
+e08,accept,merge,,10
+e09,reject,merge,,10
+e10,merge,join,,10
+e11,write_audit,join,,10
+e12,join,finish,,10

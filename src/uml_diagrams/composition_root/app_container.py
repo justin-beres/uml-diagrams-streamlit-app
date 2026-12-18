@@ -1,5 +1,11 @@
 from dataclasses import dataclass
 
+from uml_diagrams.diagrams.activity.infrastructure.config.activity_config import (
+    ActivityConfig,
+)
+from uml_diagrams.diagrams.activity.interface_adapters.activity_controller import (
+    ActivityController,
+)
 from uml_diagrams.diagrams.component.infrastructure.config.component_config import (
     ComponentConfig,
 )
@@ -36,7 +42,14 @@ class ComponentDependencies:
 
 
 @dataclass(frozen=True, slots=True)
+class ActivityDependencies:
+    config: ActivityConfig
+    activity_controller: ActivityController
+
+
+@dataclass(frozen=True, slots=True)
 class ApplicationContainer:
     streamlit_app: StreamlitApp
     deployment: DeploymentDependencies
     component: ComponentDependencies
+    activity: ActivityDependencies
