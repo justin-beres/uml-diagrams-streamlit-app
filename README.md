@@ -155,3 +155,51 @@ loading or writing data, so changes to application diagrams do not change
 regression expectations or test inputs. New diagram capabilities should add
 small, semantically valid datasets under their own `tests/fixtures/<feature>/`
 directory and use temporary copies for any persistence tests.
+
+## Activity diagram domain and rendering prototype
+
+The activity diagram page remains a placeholder. The activity domain and
+source generator are under development and are not connected to application
+configuration, persistence, navigation, or the Streamlit page.
+
+The implemented MVP model is a constrained directed control-flow graph for a
+single activity. It supports one initial node, actions, binary decisions,
+optional explicit decision/merge associations, explicit paired fork/join
+regions, activity finals, and flat activity partitions. It does not execute
+workflow behavior. Guards are explanatory text and are never evaluated.
+
+Two validation profiles distinguish incremental authoring from generation.
+Persistence-integrity validation checks IDs, required fields, ordering, and
+references while permitting incomplete drafts. Generation-readiness validation
+additionally requires a complete, reachable, acyclic graph that can be
+translated into structured modern PlantUML. A branch-ending PlantUML `endif`
+is syntax only: it is not persisted as a UML MergeNode. Decisions with two
+independently terminating alternatives therefore have no control-pair record;
+converging alternatives require an explicit decision/merge association. Forks
+require an explicit associated join, and every concurrent branch must reach
+that join. Nested fork regions and activity finals inside concurrent regions
+are not supported.
+
+Branch order and partition display order are positive, unique integers scoped
+to their source node or activity; gaps are valid and values are not
+automatically renumbered. Branch order controls deterministic presentation and
+does not represent execution priority. The reserved guard `else` is recognized after
+trimming and without case sensitivity. Other guards are human-readable labels.
+Node display labels are supported for actions and decisions only. Distinct
+partition IDs receive stable renderer aliases, so repeated display names remain
+separate lanes. Empty partitions are explicitly declared and visible. For
+generation, either every node is assigned to a partition or no node is; mixed
+assignment is rejected because the renderer would otherwise invent an
+unmodeled lane. PlantUML lane labels can become crowded when many long names are
+used. Backslashes and PlantUML/Creole markup patterns in generated text are
+rejected with a contextual validation issue rather than rendered ambiguously.
+
+The source generator uses modern PlantUML activity syntax and the existing
+shared PNG renderer in actual rendering tests. It rejects unsupported cycles,
+implicit branching/merging, cross-region edges, incomplete control regions,
+and graph content that cannot be consumed by the structured translation. The
+provisional Phase 6C tables are `activities.csv`,
+`activity_partitions.csv`, `activity_nodes.csv`, `activity_edges.csv`, and
+`control_node_pairs.csv`; their exact ordered schemas remain pending developer
+review. Activity tests use deterministic in-memory aggregates and do not read
+mutable application source data.
