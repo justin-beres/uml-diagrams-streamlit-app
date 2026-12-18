@@ -1,9 +1,8 @@
 # UML Diagram Streamlit App
 
 This repository contains one Streamlit application shell and independently
-reusable diagram packages. The unified app presents five pages. The deployment
-page uses the completed deployment implementation; the other pages remain
-placeholders.
+reusable diagram packages. The unified app presents five pages. Deployment and
+component diagrams are operational; the remaining three pages are placeholders.
 
 ## Environment setup
 
@@ -29,7 +28,8 @@ The left navigation contains:
 
 - **Deployment Diagram** — eight editable source tables, individual explicit
   saves, validation, and diagram preview/download.
-- **Component Diagram** — functionality under development.
+- **Component Diagram** — five editable source tables, explicit per-table
+  saves, semantic validation, and diagram preview/download.
 - **Activity Diagram** — functionality under development.
 - **Sequence Diagram** — functionality under development.
 - **Quality Attribute Utility Tree** — functionality under development.
@@ -40,6 +40,14 @@ Show Diagram uses the current drafts and does not save them. A preview is cleare
 with a message when its source tables change; an unchanged preview remains when
 you navigate away and return. Unsaved drafts are session data and do not survive
 a server restart.
+
+Component table drafts and generated previews follow the same session lifetime.
+Component saves write only the selected table and validate that replacing that
+table in the persisted model preserves referential integrity. Save referenced
+components or interfaces before saving rows that refer to them. Each CSV file
+replacement is atomic, but a set of related table saves is not a multi-file
+transaction. Concurrent sessions are not locked; a stale session can overwrite
+a table changed by another session.
 
 ## Component diagram core
 

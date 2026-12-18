@@ -128,7 +128,6 @@ def test_router_registers_five_stable_pages_and_defaults_to_deployment(
 @pytest.mark.parametrize(
     ("render", "title", "message"),
     (
-        (component_page.render, "Component Diagram", "under development"),
         (activity_page.render, "Activity Diagram", "under development"),
         (sequence_page.render, "Sequence Diagram", "under development"),
         (

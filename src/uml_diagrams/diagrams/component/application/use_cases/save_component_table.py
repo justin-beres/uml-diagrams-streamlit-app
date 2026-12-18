@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from uml_diagrams.diagrams.component.application.dtos import (
     SaveComponentTableRequest,
     SaveComponentTableResult,
@@ -29,8 +31,24 @@ class SaveComponentTableUseCase:
         if request.table_name not in COMPONENT_TABLE_NAMES:
             raise ValueError(f"Unknown component table {request.table_name!r}.")
         validate_component_diagram_data(request.component_diagram_data)
+        field_by_table = {
+            "components": "components",
+            "interfaces": "interfaces",
+            "component_interfaces": "component_interfaces",
+            "assembly_connectors": "assembly_connectors",
+            "component_dependencies": "component_dependencies",
+        }
+        field = field_by_table[request.table_name]
+        candidate_persisted_data = replace(
+            request.persisted_component_diagram_data,
+            **{field: getattr(request.component_diagram_data, field)},
+        )
+        validate_component_diagram_data(candidate_persisted_data)
         self._writer.save_table(
             request.table_name,
             request.component_diagram_data,
         )
-        return SaveComponentTableResult(table_name=request.table_name)
+        return SaveComponentTableResult(
+            table_name=request.table_name,
+            persisted_component_diagram_data=candidate_persisted_data,
+        )

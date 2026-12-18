@@ -27,11 +27,13 @@ class LoadComponentTablesResult:
 class SaveComponentTableRequest:
     table_name: str
     component_diagram_data: ComponentDiagramData
+    persisted_component_diagram_data: ComponentDiagramData
 
 
 @dataclass(frozen=True, slots=True)
 class SaveComponentTableResult:
     table_name: str
+    persisted_component_diagram_data: ComponentDiagramData
 
 
 @dataclass(frozen=True, slots=True)

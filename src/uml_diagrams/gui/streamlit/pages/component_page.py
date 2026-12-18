@@ -1,6 +1,9 @@
-import streamlit as st
+from uml_diagrams.composition_root.app_container import ComponentDependencies
+from uml_diagrams.diagrams.component.gui.streamlit.render_component_page import (
+    render_component_page,
+)
 
 
-def render() -> None:
-    st.title("Component Diagram")
-    st.info("Component diagram functionality is under development.")
+def render(dependencies: ComponentDependencies) -> None:
+    """Render the component diagram capability within the unified app shell."""
+    render_component_page(dependencies)

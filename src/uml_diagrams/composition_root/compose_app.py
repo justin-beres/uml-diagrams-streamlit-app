@@ -41,7 +41,10 @@ def compose_app(*, project_root: Path) -> ApplicationContainer:
             deployment_page.render,
             dependencies=deployment,
         ),
-        "component-diagram": component_page.render,
+        "component-diagram": partial(
+            component_page.render,
+            dependencies=component,
+        ),
         "activity-diagram": activity_page.render,
         "sequence-diagram": sequence_page.render,
         "quality-attribute-utility-tree": utility_tree_page.render,

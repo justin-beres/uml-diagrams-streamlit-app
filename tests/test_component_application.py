@@ -457,12 +457,20 @@ def test_save_use_case_validates_then_saves_selected_table_only() -> None:
 
     writer = RecordingWriter()
     use_case = SaveComponentTableUseCase(writer)
-    result = use_case.execute(SaveComponentTableRequest("interfaces", sample_data()))
+    result = use_case.execute(
+        SaveComponentTableRequest(
+            "interfaces",
+            sample_data(),
+            sample_data(),
+        )
+    )
 
     assert result.table_name == "interfaces"
     assert writer.saved == ["interfaces"]
     with pytest.raises(ValueError, match="Unknown component table"):
-        use_case.execute(SaveComponentTableRequest("unknown", sample_data()))
+        use_case.execute(
+            SaveComponentTableRequest("unknown", sample_data(), sample_data())
+        )
 
 
 def test_invalid_data_is_rejected_before_selected_table_writer_runs() -> None:
@@ -483,9 +491,56 @@ def test_invalid_data_is_rejected_before_selected_table_writer_runs() -> None:
     )
     with pytest.raises(ComponentDataValidationError):
         SaveComponentTableUseCase(writer).execute(
-            SaveComponentTableRequest("components", invalid)
+            SaveComponentTableRequest("components", invalid, sample_data())
         )
     assert not writer.called
+
+
+def test_save_selected_table_rejects_references_to_unsaved_components() -> None:
+    class RecordingWriter:
+        called = False
+
+        def save_table(self, table_name: str, data: ComponentDiagramData) -> None:
+            self.called = True
+
+    persisted = sample_data()
+    draft = replace(
+        persisted,
+        components=(*persisted.components, Component("new-component", "New")),
+        component_interfaces=(
+            *persisted.component_interfaces,
+            ComponentInterfaceAssignment(
+                "new-assignment",
+                "new-component",
+                "http-api",
+                InterfaceDirection.REQUIRED,
+            ),
+        ),
+    )
+    writer = RecordingWriter()
+
+    with pytest.raises(ComponentDataValidationError, match="unknown component"):
+        SaveComponentTableUseCase(writer).execute(
+            SaveComponentTableRequest("component_interfaces", draft, persisted)
+        )
+    assert not writer.called
+
+    saved_component = SaveComponentTableUseCase(writer).execute(
+        SaveComponentTableRequest("components", draft, persisted)
+    )
+    assert saved_component.persisted_component_diagram_data.components[-1].id == (
+        "new-component"
+    )
+    saved_assignments = SaveComponentTableUseCase(writer).execute(
+        SaveComponentTableRequest(
+            "component_interfaces",
+            draft,
+            saved_component.persisted_component_diagram_data,
+        )
+    )
+    assert saved_assignments.persisted_component_diagram_data.component_interfaces[-1].id == (
+        "new-assignment"
+    )
 
 
 def test_plantuml_generation_is_deterministic_and_uses_safe_aliases() -> None:
